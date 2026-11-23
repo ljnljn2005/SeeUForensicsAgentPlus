@@ -196,3 +196,14 @@ W 盘未直接看到 pcap 目录，需在服务器/计算机检材内定位（�
 - 检材二 `/home` 下 8,677 个文件里只有 5 个 OIM 服务 jar（110/66/66/65/62/61 MB）+ JDK，**没有任何达梦 JDBC 驱动**（im-server.jar 全文搜 `dm.jdbc`/`DmJdbcDriver`/`DmDriver` 均无；此前 manage-server.jar 也无）⇒ Q86 的驱动应在**检材一**（XFS 根卷）或外置 lib。
 - 检材二也没有 MySQL 数据目录/ dump（业务库是远端 `172.23.194.157:3307/CCY`，root/123789）；OIM 各服务 logs 目录大量 0 字节 `.log.gz`（被清理）。
 - 因此转向检材一：已确认其 LVM 旧元数据里 root LV = 11550 extents（45.1 GiB），起点 `5,236,588,544`，superblock magic `XFSB`；正在把该 LV 区域抽取成 `C:/sc2026-work/xfs-root.img`（约 23 MiB/s，ETA ~30 分钟），随后用 **WSL2 Kali（内核 6.18，已确认 loop + xfs 支持）** `losetup -r` + `mount -o ro,norecovery` 挂载，再拷出 `/etc`、`/var/opt/dmdbms`、`/var/opt/gitlab`、`/root` 攻 Q74–Q82。
+## 第 125 轮：检材一（XFS 根卷）挂载成功，Q75/Q77/Q78/Q79
+
+- 方法：E01 的 root LV（11550 extents）抽取为 45.1 GiB raw，在 WSL2 Kali 里 `losetup -r` + `mount -o ro,norecovery` 成功；直读 /etc、/dmdata、/home/dmdba、/var/opt/gitlab。
+- **Q75 = UClQGh-cbAM-poRm-yng5-g2YI-TJyu-HeO7MP**：/etc/fstab 显示 /boot 是 sda1（FS UUID c86fedf4-6bab-41bf-a6d1-0acad20c9187），根在 LVM；/etc/lvm/backup/centos 中 `pv0 { device = "/dev/sda2" id = "UClQGh-cbAM-poRm-yng5-g2YI-TJyu-HeO7MP" }` ⇒ 第二分区（LVM PV）UUID。
+- **Q76 候选 = 8.1.4.80**：/home/dmdba/dmdbms/bin/dmserver 内版本串 `V8.1.4.80-Build(2025.04.30-272000)ENT`（题面要前 11 位，若含 V 则为 V8.1.4.80-B，需按出题口径核对）。
+- **Q77 = 2025-10-06 17:05:30**：/dmdata/data/DAMENG/dminit20251006170530.log 首行 `start init database: V8, 2025-10-06 17:05:30`。
+- **Q78 = DmServiceDAMENG**：/usr/lib/systemd/system/DmServiceDAMENG.service（Description=DM Instance Service(DmServiceDAMENG).，ExecStart=/home/dmdba/dmdbms/bin/DmServiceDAMENG start）。
+- **Q79 = NoaZULho4cmvDqtt70XuMtY2+tSMhc9gj6psqFVAhX4=**：/etc/gitlab/initial_root_password 的 `Password:` 行（GitLab 初始 root 密码）。
+- **Q81 候选 = localhost.localdomain**：/etc/hostname 与 LVM backup 的 `creation_host` 均为 localhost.localdomain。
+- Q74（POSIX 消息队列限制）：/etc/security/limits.conf 中 msgqueue 相关行被注释、/etc/systemd/system.conf 的 DefaultLimitMSGQUEUE 也被注释，需查 /proc 默认值或 systemd 覆盖文件。
+- Q80/Q82：/var/opt/gitlab 下没有 git-data 目录（仓库可能在 /var/opt/gitlab/gitaly 或 /home/git），需继续找 ccy.git 与 GitLab 数据库。
