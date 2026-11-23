@@ -207,3 +207,8 @@ W 盘未直接看到 pcap 目录，需在服务器/计算机检材内定位（�
 - **Q81 候选 = localhost.localdomain**：/etc/hostname 与 LVM backup 的 `creation_host` 均为 localhost.localdomain。
 - Q74（POSIX 消息队列限制）：/etc/security/limits.conf 中 msgqueue 相关行被注释、/etc/systemd/system.conf 的 DefaultLimitMSGQUEUE 也被注释，需查 /proc 默认值或 systemd 覆盖文件。
 - Q80/Q82：/var/opt/gitlab 下没有 git-data 目录（仓库可能在 /var/opt/gitlab/gitaly 或 /home/git），需继续找 ccy.git 与 GitLab 数据库。
+## 第 127 轮：Q74 候选 + Q82 受阻
+
+- Q82（GitLab 维护者成员姓名）：/var/opt/gitlab/postgresql/data 仅 112 MB，按字符串扫描未发现有效 users/members 记录（只有二进制噪声），仓库数据又已被删除 ⇒ 该题暂不可解。
+- Q74 候选 = **16**（KB）：XFS 根卷内 /etc/sysctl.conf、/etc/sysctl.d/*.conf、/etc/security/limits.conf 均未显式设置 mqueue 限制（limits.conf 里 msgqueue 行被注释），因此 POSIX 消息队列使用内核默认 MSGMNB=16384 字节 = 16 KB。
+- 另：/etc/sysctl.d/ 下只有 gitlab 生成的 kernel.sem/shmall/shmmax/somaxconn 空文件（无内容），可排除 Q83 指向它们。
