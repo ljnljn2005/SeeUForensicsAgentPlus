@@ -191,3 +191,8 @@ W 盘未直接看到 pcap 目录，需在服务器/计算机检材内定位（�
 - 旁证：仓库 remote `http://172.23.194.159:9999/first_dragon/ccy.git`（GitLab 端口 9999）；`/home/CCY/nginx-{admin,web}/config/nginx.conf` 里 `include /etc/nginx/conf.d/*.conf`、`client_max_body_size 500m`、`keepalive_timeout 70s`。
 - 反取证痕迹：`/logger/clean_docker_log.sh`（清空 `/var/lib/docker/containers/*/*-json.log`）；`/clear.sh`、`/rw/store/user.dat.bak`（0 字节）。
 - Q86 线索：后端管理 jar 在 `/home/CCY/oim-server-manage-server/*.jar`，需列 jar 内 `BOOT-INF/lib/DmJdbcDriver*.jar` 取版本。
+## 第 124 轮：服务器二排查（Q86 未命中，改攻检材一 XFS）
+
+- 检材二 `/home` 下 8,677 个文件里只有 5 个 OIM 服务 jar（110/66/66/65/62/61 MB）+ JDK，**没有任何达梦 JDBC 驱动**（im-server.jar 全文搜 `dm.jdbc`/`DmJdbcDriver`/`DmDriver` 均无；此前 manage-server.jar 也无）⇒ Q86 的驱动应在**检材一**（XFS 根卷）或外置 lib。
+- 检材二也没有 MySQL 数据目录/ dump（业务库是远端 `172.23.194.157:3307/CCY`，root/123789）；OIM 各服务 logs 目录大量 0 字节 `.log.gz`（被清理）。
+- 因此转向检材一：已确认其 LVM 旧元数据里 root LV = 11550 extents（45.1 GiB），起点 `5,236,588,544`，superblock magic `XFSB`；正在把该 LV 区域抽取成 `C:/sc2026-work/xfs-root.img`（约 23 MiB/s，ETA ~30 分钟），随后用 **WSL2 Kali（内核 6.18，已确认 loop + xfs 支持）** `losetup -r` + `mount -o ro,norecovery` 挂载，再拷出 `/etc`、`/var/opt/dmdbms`、`/var/opt/gitlab`、`/root` 攻 Q74–Q82。
