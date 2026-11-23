@@ -48,3 +48,12 @@ W 盘未直接看到 pcap 目录，需在服务器/计算机检材内定位（�
 ## 八、路由器日志（附加线索）
 
 `W:\路由器\路由器日志.rar` → 已解压 `路由器日志/2026-*.txt`（2026-05~09 多天 RouteSyslog，各约 120 KB）。可作为外网访问/攻击时间线旁证。
+
+## 九、手机检材（第 106 轮过程记录）
+
+- 解包：`W:\手机\检材-手机.rar`（4.9 GB）→ `D:\sc2026-work\phone`（7.8 GB，Android `/data` 级提取：`data/data/*` 应用私有数据 + `media/0` 用户文件）。
+- 用户文件：`media/0/files/important1.xlsx`（CDFV2 Encrypted，12,288 B）、`media/0/files/备忘录`（WPS 生成的 docx，正文只有「助记词3」三字，`app.xml` Words=4，不含助记词单词）。
+- 关键发现：应用 `com.yiqiang.xmaster` 是虚拟空间/双开类应用，内部 `vprom/sys/sys01/data/data/` 下嵌套了另一套 `com.tencent.mobileqq`、`com.tencent.mm` 数据 —— Q43~Q45、Q48 的重点区域。
+- Q38（已解）：`media/0/DCIM/imtoken助记词1.PNG` 被改坏 —— IHDR 宽高被改成 899x222 且 CRC 错（zlib 解压 IDAT 得 1,606,614 B，按行宽反推真实尺寸 **1809x222 RGBA**）；改回宽高并重算 CRC 后可正常解码，图上文字 `助记词1: movie unlock boost segment` ⇒ **第三个单词 = boost**。
+- 待解：Q35（微信 ID `wxid_f4s0jmpvrc522` → 手机号）、Q36（华为应用市场首装日期）、Q37（钱包 APP 的 ETH 地址后八位）、Q39（显示「助记词2」的 PNG）、Q40（显示「助记词3」的文档）、Q41（助记词正确顺序最后单词）、Q42（QQ 邮箱 850563586 姓名）、Q43~Q45（发送应用包名 / 聊天库密码 / 加密文档密码）、Q46（厉明门牌号）、Q47~Q48（important1.xlsx 银行卡 + 打开该文件应用的启动密码）。
+- 工具：本机 `python 3.13.14`（openpyxl/Pillow/pyewf/pytsk3 可用）；已新增随包技能 `table-forensics-quick`（表格题标准解法与坑）。
