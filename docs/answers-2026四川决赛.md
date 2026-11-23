@@ -57,3 +57,14 @@ W 盘未直接看到 pcap 目录，需在服务器/计算机检材内定位（�
 - Q38（已解）：`media/0/DCIM/imtoken助记词1.PNG` 被改坏 —— IHDR 宽高被改成 899x222 且 CRC 错（zlib 解压 IDAT 得 1,606,614 B，按行宽反推真实尺寸 **1809x222 RGBA**）；改回宽高并重算 CRC 后可正常解码，图上文字 `助记词1: movie unlock boost segment` ⇒ **第三个单词 = boost**。
 - 待解：Q35（微信 ID `wxid_f4s0jmpvrc522` → 手机号）、Q36（华为应用市场首装日期）、Q37（钱包 APP 的 ETH 地址后八位）、Q39（显示「助记词2」的 PNG）、Q40（显示「助记词3」的文档）、Q41（助记词正确顺序最后单词）、Q42（QQ 邮箱 850563586 姓名）、Q43~Q45（发送应用包名 / 聊天库密码 / 加密文档密码）、Q46（厉明门牌号）、Q47~Q48（important1.xlsx 银行卡 + 打开该文件应用的启动密码）。
 - 工具：本机 `python 3.13.14`（openpyxl/Pillow/pyewf/pytsk3 可用）；已新增随包技能 `table-forensics-quick`（表格题标准解法与坑）。
+
+## 十、第 107 轮进展（手机 Q36/Q37 + 微信库线索）
+
+| 题 | 答案 | 依据 |
+|---|---|---|
+| Q36 华为应用市场首次安装时间 | **2025-09-24 19:37:42**（UTC+8） | `data/system/packages.xml` 中 `com.huawei.appmarket` 的 `it="1997b83daa0"`（十六进制毫秒时间戳，0x1997b83daa0 = 2025-09-24 19:37:42.816 +08:00） |
+| Q37 钱包 APP 中 ETH 地址后八位 | **503FE61F** | `data/data/im.token.app/databases/RKStorage`（Realm）的 `Wallet.items` = `ETHEREUM-0x304fEd2927f47692E50158A1148a1B65503FE61F-…`，完整地址末八位 503FE61F |
+
+- 微信（com.tencent.mm）关键参数：`shared_prefs/auth_info_key_prefs.xml` 的 `_auth_uin = 1311515847`（`system_config_prefs.xml` 的 `default_uin` 同值）；`shared_prefs/WLOGIN_DEVICE_INFO.xml` 的 `imei = 41666338313331373236623161616432`（十六进制 ASCII → `Afc8131726b1aad2`）。
+- 微信库：`data/data/com.tencent.mm/MicroMsg/6e30ed974586ce4cd765cebcdcdb7edb/EnMicroMsg.db`（1,331,200 B，SQLCipher 加密；同目录 `-wal`/`-shm`/`.ini`）。密码公式候选 `md5(imei+uin)[:7]` 得到 `524b79d`（imei 用 ASCII）或 `2842cb2`（imei 用原始 hex 串）；已尝试 SQLCipher v2/v3/v4 参数（sha1-4000 / sha512-64000 / sha512-256000、48/64 字节派生、1024/4096 页、多种 IV 与 AES-128/256 组合）均未解出头部 —— 说明该库可能是 **SQLCipher 4 + HMAC-SHA512（256000 次）且仍需正确 IV 派生**，或设备 IMEI 并非上述值。下一步：从 `EnMicroMsg.db.sm`/`.auth_cache`/`account.bin` 或虚拟空间内的微信副本交叉验证 uin/imei，并尝试开源脚本（wechat-dump-rs 算法）逐参数爆破。
+- 待解（手机）：Q35（wxid→手机号）、Q39（助记词2 PNG）、Q40（助记词3 文档）、Q41（助记词第 12 词）、Q42（QQ 邮箱 850563586 姓名）、Q43~Q45（发送应用/DB 密码/文档密码）、Q46（厉明门牌号）、Q47~Q48（important1.xlsx 与启动密码）。
