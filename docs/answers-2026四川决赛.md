@@ -91,3 +91,14 @@ W 盘未直接看到 pcap 目录，需在服务器/计算机检材内定位（�
 - 定位思路（可复用）：① 全盘扫 PNG 文件头但**按宽高筛选**（文本条图 700–2400 宽、高度 <500）→ 立即命中；② `com.excelliance.transfile/databases/records`（互传/快传 App）记录原路径 `imtoken助记词2.PNG` → `/sdcard/importFile/...`，说明该图是从主空间传到虚拟空间，主空间原文件已删除；③ 该传输记录里还有一条 `银行卡信息.png`（已删除，可能对应 Q47 的银行卡照片，可从 media 库缩略图恢复）。
 - 助记词进度：**1 = movie unlock boost segment**，**2 = foil delay paddle obtain**，3 = 文档「备忘录」只写标题（4 字符），单词尚未找到 —— 继续在虚拟空间/微信接收文件里找「助记词3」文档；也可以结合 BIP39 词表校验（12 词助记词，尾词为校验位）反推缺失词。
 - 微信库：从 MT 管理器 `.imprint` 拿到真实 IMEI **866718242903169**（同样含 mac `8c:fd:f0:d4:19:59`，MT 安装时间 2025-09-24 20:01:06），但 `md5(imei+uin)[:7]` 仍未解开 EnMicroMsg.db（各种 SQLCipher 参数），怀疑微信 8.x 用了不同的 KDF/iv 实现，下一步用 `wechat-dump-rs` 算法逐步对齐或替换 sqlcipher 版本。
+
+## 十三、第 110 轮进展（银行卡信息图片恢复；xlsx 密码仍缺）
+
+- **银行卡信息.png 已从 QQ 缩略图恢复**：虚拟空间 `.../Android/data/com.tencent.mobileqq/Tencent/QQfile_recv/.thumbnails/银行卡信息_1.png.JPG`（24,138 B，JPEG 1227x185）；原图 `/storage/emulated/0/importFile/sdcard/importFile/银行卡信息_1.png` 已被删除，但 virtual media 库（external.db files _id=971）与 WAL 都保留了记录 → 属「已删除文件靠缩略图/媒体库恢复」套路。
+- 图内容（三行「姓名 / 手机 / 身份证 / 银行卡(借记卡)」）：
+  1. 王盈一 · 13907693639 · 210101199405245076 · 6216118726401213441
+  2. 陶诗青 · 15850090977 · 220101196307250400 · 6258598737741887364
+  3. 方茜莹 · 13950963312 · 310101198007285485 · 6214767220113807414
+  （三人均不在 Q47 的「金达欣」行，说明 Q47 仍必须打开 important1.xlsx；此图更像另一题的涉案人员银行卡清单，先留档。）
+- **important1.xlsx 打开密码尝试**：`msoffcrypto-tool` 可用；以 8 个已知助记词单词、12 词拼接、单字等候选均失败 ⇒ 密码应是 12 词助记词的派生串或第 3 组词，仍缺「助记词3」。
+- 助记词3 排查：`备忘录` docx 全量解析（document.xml 仅 4 字符；core/app/custom 元数据无隐藏文本；无 media/无批注/无修订）⇒ 该 docx 只是「占位标题」，真实 12 词可能来自微信接收文件（需解 EnMicroMsg.db）或虚拟空间已删文件。QQ 主空间 `databases/*` 为加密命名库、虚拟空间 `2407562378.db`（领家女孩 QQ）无聊天记录（recent=0），QQ 侧暂无线索。
