@@ -230,3 +230,14 @@ W 盘未直接看到 pcap 目录，需在服务器/计算机检材内定位（�
 - 解密器 `lib/arm64-v8a/libccbjqshq.so`（1,527,768 B）：OpenSSL `EVP_aes_128_ecb`、`EVP_DecryptUpdate/Init/Final` ⇒ **AES 算法（128 位 ECB 模式）**；JNI 导出 `Java_com_aepzvpgobsa_joksthtkug_eglyjdlct_mudfamzbdnjzquApplication_{decrypt,getA,getB,getC,getD}`。
 - 推断：getA~getD 返回密钥分片/参数，decrypt 用 AES 解 .ccb 得到真实 dex；Q18（调证值加密密钥）、Q20（核心代码解密密钥）需静态反汇编该 .so，Q21 为对应 .ccb 解密前 md5。
 - IM 厂商线索：`libnrtc_sdk.so`、`libyxbase.so`、`libne_audio.so` ⇒ **网易云信 NIM**，调证值即 NIM AppKey（在解密后的业务 dex 里）。
+### 第 132 轮补充：native 解壳器静态分析
+
+- `libccbjqshq.so` 导出 6 个 JNI 函数：`decrypt`（0x5db4c）、`getA~getE`（0x5dcf0/0x5dd90/0x5de30/0x5ded0/0x5df70），每个 getter 160 B，直接返回 `.rodata` 里的混淆字符串：
+  - getA @0x10eae4 `/2i3Vbhht94=abcdefghDB6XGe8eRYaePgidHcUe`
+  - getB @0x10ebe3 `bQ6AD8bMupMKX+sd3USiUw==abcdefgh8csgigzt`
+  - getC~getE @0x10ece2 `abcdefgh`（后接 0 填充）
+  - decrypt 另引用 0x10ead0 `)#j#3n&q(cn:z$xh` 与 0x10eae1 `wb`
+- `decrypt` 流程：GetStringUTFChars → GetByteArrayElements → GetArrayLength → 构造 string → `bl 0x5b520`(string 处理) → 分配/清零缓冲区 → `bl 0x5cd00`（含密钥/加密处理）→ 再 `bl 0x578c0`、`bl 0x5a440`、`bl 0x579f0`、`bl 0x5aef0`、`bl 0x59a60`（EVP 解密链）→ 用 `EVP_aes_128_ecb` 输出明文。
+- 直接以 `DB6XGe8eRYaePgid` / `bQ6AD8bMupMKX+sd` / base64 解码等 5 个候选做 AES-128-ECB 解 `.ccb` 首块均非 dex/压缩特征 ⇒ 密钥不是明文常量，需按算法链（getA~getE 拼接后处理）或动态取。
+- **Q19 候选 = AES**（算法 AES-128-ECB；若要求完整模式名则 `AES/ECB/PKCS5Padding`）。
+- **Q21 候选**：三个 `.ccb` 解密前 MD5 —— snzktgvbpjnsk `9e6f5c16dde417ad20d1157ae03a78f0`（8.75 MB，最可能为主 dex）、ujzyqnth `a64f6c24c82f169732f00464baf3803c`（7.0 MB）、qeaabfupyd `a8da4409707964c49ef4d5603d710066`（3.68 MB）。
