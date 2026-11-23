@@ -221,3 +221,12 @@ W 盘未直接看到 pcap 目录，需在服务器/计算机检材内定位（�
 - **Q24 候选 = 154c78c17b7f9c18**：`leidian.config` 的 `propertySettings.phoneAndroidId`（运行时 `settings_secure.xml` 中 android_id = cf32cf64f8802bcd，按题面『模拟器检材设置的 AndroidID』取配置值）。
 - 其他环境值：IMEI 353512029776322、IMSI 460003909841584、SIM 序列号 89860059484420893851、型号 SM-N9700、MAC 00DB43BC5547、模拟器名『模拟器检材』。
 - 已装应用（/app）：`com.aepzvpgobsa.joksthtkug.eglyjdlct`（52.8 MB，极客传媒）、`com.android.flysilkworm`（27.9 MB）、`com.mlvvsv.auerdvlzgrmsqzbl.tgkowhtxa`（目录读取出错）。
+## 第 132 轮：极客传媒 APK 加固结构（Q17-Q21 线索）
+
+- `classes.dex` 只有 14,372 B（壳 stub），字符串仅 `.ccb`、`ccbjqshq`、`decrypt`、`getA`、`getAssets`、`setKey` ⇒ 真实代码在 assets 的 3 个 `.ccb` 文件里：
+  - `snzktgvbpjnsk.ccb` 8,754,256 B md5 9e6f5c16dde417ad20d1157ae03a78f0
+  - `ujzyqnth.ccb` 6,998,352 B md5 a64f6c24c82f169732f00464baf3803c
+  - `qeaabfupyd.ccb` 3,679,888 B md5 a8da4409707964c49ef4d5603d710066
+- 解密器 `lib/arm64-v8a/libccbjqshq.so`（1,527,768 B）：OpenSSL `EVP_aes_128_ecb`、`EVP_DecryptUpdate/Init/Final` ⇒ **AES 算法（128 位 ECB 模式）**；JNI 导出 `Java_com_aepzvpgobsa_joksthtkug_eglyjdlct_mudfamzbdnjzquApplication_{decrypt,getA,getB,getC,getD}`。
+- 推断：getA~getD 返回密钥分片/参数，decrypt 用 AES 解 .ccb 得到真实 dex；Q18（调证值加密密钥）、Q20（核心代码解密密钥）需静态反汇编该 .so，Q21 为对应 .ccb 解密前 md5。
+- IM 厂商线索：`libnrtc_sdk.so`、`libyxbase.so`、`libne_audio.so` ⇒ **网易云信 NIM**，调证值即 NIM AppKey（在解密后的业务 dex 里）。
