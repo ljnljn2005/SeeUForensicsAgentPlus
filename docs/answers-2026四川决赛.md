@@ -241,3 +241,15 @@ W 盘未直接看到 pcap 目录，需在服务器/计算机检材内定位（�
 - 直接以 `DB6XGe8eRYaePgid` / `bQ6AD8bMupMKX+sd` / base64 解码等 5 个候选做 AES-128-ECB 解 `.ccb` 首块均非 dex/压缩特征 ⇒ 密钥不是明文常量，需按算法链（getA~getE 拼接后处理）或动态取。
 - **Q19 候选 = AES**（算法 AES-128-ECB；若要求完整模式名则 `AES/ECB/PKCS5Padding`）。
 - **Q21 候选**：三个 `.ccb` 解密前 MD5 —— snzktgvbpjnsk `9e6f5c16dde417ad20d1157ae03a78f0`（8.75 MB，最可能为主 dex）、ujzyqnth `a64f6c24c82f169732f00464baf3803c`（7.0 MB）、qeaabfupyd `a8da4409707964c49ef4d5603d710066`（3.68 MB）。
+
+## 第 146~147 轮：PC 逆向——UPX 脱壳成功（关键突破）
+
+- 检材 `环球财源用户管理中心v2.exe`（8,068,096 B）实际是 UPX 加壳的 x64 Delphi PE（节名 `UPX1`，导入表仅 19 项、API 全走 `LoadLibraryA`+`GetProcAddress` 动态解析）。
+- WSL Kali 里 `upx -d` 脱壳成功 → `unpacked.exe` 22,542,336 B（压缩率 35.79%），导入表增至 1237 项（CreateFileW/ReadFile/WriteFile/RegOpenKeyExW/CryptEncrypt 等全部可见）。
+- 脱壳后字符串命中与题目直接相关的证据：
+  - `-k "pwd!@#qaz" -r mysecret.jpg addr.txt` —— 疑似解密工具命令行样例：密钥 `pwd!@#qaz`、输出 mysecret.jpg、输入 addr.txt；
+  - `addr.txt` —— Q8「含数据同步网络地址的文件」，其密钥很可能就是 `pwd!@#qaz`；
+  - `Database=D:/Work/UserCenter/org_info.db` —— 用户中心数据库路径；
+  - `FDConnectionDefs.ini` / `FDDrivers.ini`（FireDAC 配置）；
+  - 一批中文 UI 文案（请输入正确的用户名 / 用户密码不正确 / 该用户不允许登录 / 系统用户管理），证明 Delphi VCL 界面结构。
+- 工具链结论：IDA 9.4 批处理与 IG5/Ghidra 均无法正确解析该样本（UPX+Delphi），radare2 6.2.1（WSL Kali）+ upx 脱壳是可用的静态路线。
