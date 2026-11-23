@@ -166,4 +166,8 @@ W 盘未直接看到 pcap 目录，需在服务器/计算机检材内定位（�
 - **Q62 = 51541**：`C:/Clash/clash.txt` 内容 `hysteria2://20050105zhu@204.44.110.129:51541?insecure=1&sni=www.bing.com#@FreakConfig` ⇒ Clash for Windows 代理节点端口 51541（另有 `AppData/Roaming/clash_win` 配置目录）。
 - **Q65 候选 = 20050105zhu**：`Documents/work`（52,428,800 B）头部全随机 ⇒ VeraCrypt 加密容器；`AppData/Roaming/VeraCrypt/Configuration.xml` 关闭卷历史（SaveVolumeHistory=0），密码需按个人习惯推测——代理凭据 `20050105zhu`（生日 2005-01-05 + 姓名拼音）是最像样的候选。
 - 照片线索：五分区 VHD 的 `I:/哪吒-动态壁纸/iOS/IMG_0056..0067.JPG` 全部 1080x1920；0065~0067 是真 JPEG、0056~0064 实为 HEIC（ftyp 头，扩展名改成 .JPG），解码后均无 EXIF（是模拟器 1080x1920 截图/壁纸，非拍摄照片）⇒ 洪崖洞照片（Q59）不在此目录，需从 `Pictures/逍遥安卓照片`（E01 中为空）的已删除文件或缩略图缓存恢复。
-- Q60（文件粉碎工具）线索：`C:/文件加密精灵/便捷加密精灵.exe`（Everything 历史中运行过）与桌面 LNK；待查 Prefetch/注册表确认其粉碎记录。
+- Q60（文件粉碎工具）线索：`C:/文件加密精灵/便捷加密精灵.exe`（Everything 历史中运行过）与桌面 LNK；待查 Prefetch/注册表确认其粉碎记录。## 第 118 轮：Q63 NAS 阵列与线索
+
+- **Q63 = raid-5**：`W:/计算机/FNOS/FNOS-0..3.E01` 每盘 10,737,418,240 B，GPT 单分区（type a19d880f、offset 1,048,576、长度 10,735,321,088）；每盘分区内 offset 4096 处为 mdadm 1.2 superblock（magic `fc 4e 2b a9`），`level=5`、`raid_disks=8`、`set_name=wangdlnas:0` ⇒ RAID 5（8 盘阵列，检材提供 4 盘）。
+- Q52 线索：`张兴何` 的 UTF-16 名称出现在 NTFS 主分区（VHD 第二分区，未分配/残留区，绝对偏移 `0x1fec48c4`）的目录项残留中，为 `张兴何.jpg`（疑似身份证/证件照片，需恢复图片做 OCR 或看图取身份证前 6 位）。
+- Q64 线索：`孙菊曹` 在五分区残留与本机 OS 卷的小文件中均未命中，待从 `liufang_20250929_183954.sql.tar.gz`、数据库备份或服务器检材中检索。
