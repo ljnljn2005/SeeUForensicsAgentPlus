@@ -148,3 +148,12 @@ W 盘未直接看到 pcap 目录，需在服务器/计算机检材内定位（�
 - Q58 证据：`文件密码.png.lnk` 头 `FileSize` 字段 = **236,189** B（当前 `$DATA` 236,173 B），差 16 B ⇒ 原始大小候选 236,189（待 `$LogFile` 复核）。
 - Q57 线索：FAT32 主分区被删「新建文件夹」SFN 为 `D0 C2 BD A8 CE C4 7E 31`（GBK「新建文~1」），删除后首字节被写 `E5`（十进制 229）——题面「目录名被修改成了什么（十进制数）」候选 229（若题指 LFN 首字节/名字占位值则同值）。
 
+## 第 116 轮：计算机类 Q49/Q51/Q53/Q54 证据
+
+- 提取 OS 分区：`D:/sc2026-work/pc/os/{SAM,SYSTEM,SOFTWARE,SECURITY,NTUSER.DAT,Application.evtx,System.evtx,Security.evtx}`（pytsk3 + EWFImg 桥）。
+- **Q51 = 00:0C:29:49:6B:DB**：SYSTEM 与 NTUSER.DAT（DeviceInfo 块）里唯一的 MAC 字面量 00-0C-29-49-6B-DB（VMware OUI）；对应 `SYSTEM\ControlSet001\Control\Class\{4d36e972-e325-11ce-bfc1-08002be10318}\0001` = Intel(R) 82574L Gigabit Network Connection（NetCfgInstanceId={DE486739-AF51-4550-A302-B856B4005DA8}），该接口 DHCP 192.168.186.134 / 网关 192.168.186.2 ⇒ 有线网卡。
+- **Q53 = 2025-09-26 00:17:19**：Application.evtx 中 Level=3（警告）共 25 条，升序最后三条 00:17:11(Winlogon 6005)、00:17:19(6006)、00:17:47(6004) ⇒ 倒数第 2 条 = 2025-09-26 00:17:19。
+- **Q54 候选**：System.evtx 的 Kernel-General ID=1 共 17 条（Reason=3 时区 2 条、Reason=2 硬件时钟同步 2 条、Reason=1 应用或系统更改时间 13 条）；Reason=1 中真正发生偏移 5 次：2025-09-25 14:53:18、2025-09-27 01:22:50(-95.1s)、2025-09-28 10:30:35(+1.79s)、2025-09-28 23:00:49(+4533s)、2025-09-29 19:43:44(+1.12s) ⇒ 按【用户实际改时间】记 5。
+- **Q49 候选 = 2025-09-28 10:27:40**：Security.evtx 的 4624 中 Myuser 共 22 条，最早一条 LogonType=2；另 /Users/Myuser 目录 crtime=1758783517 = 2025-09-25 14:58:37（CST，OOBE 建 profile），需按题意二选一。
+- Q50 线索：`Windows/Prefetch/MMC.EXE-8F0FB2DD.pf` 存在（组策略编辑器由 mmc.exe 启动），ProfileList 只有 S-1-5-21-...-1001 = C:\Users\Myuser（无 Administrator 配置文件）⇒ 账户候选 Myuser。
+- Q52/Q59 未定：/Users/Myuser 下 1,264 文件、67 张图（几乎全为 OneDrive 图标），Pictures/逍遥安卓照片 为空；未见【张兴何】文件与洪崖洞照片 EXIF。
