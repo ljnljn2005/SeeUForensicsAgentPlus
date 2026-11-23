@@ -270,3 +270,15 @@ W 盘未直接看到 pcap 目录，需在服务器/计算机检材内定位（�
 - 在 `.rdata/.data` 中搜索 DES S-box、DES PC-1、AES S-box 特征字节，**均无命中** ⇒ 主程序未内置标准 DES/AES 常量表（可能为 RC4/XOR 自定义，或加解密全部交给内嵌 og.exe）。
 - 在含 `pwd!@#qaz` 的 DFM 附近，UTF-16 字符串依次为：`og.exe`、`-k "pwd!@#qaz" -r mysecret.jpg addr.txt`、`open`、`addr.txt`、`real_name`、`gender`、`phone`、`id_number`、`birthday`、`code`、`address`、`header` ⇒ 该窗体即『本地用户信息』编辑界面，字段为姓名/性别/电话/身份证/生日/编码/地址，Q6 的『姓名密钥』对应 `real_name` 字段。
 - 结论：Q2/Q6 的密钥应在窗体逻辑或 SQLCipher 库参数中（候选 `abcd1234`）；Q4 的『解密工具加密密钥(0x 十六进制)』需深入 og.exe 或其调用参数（当前无 0x 字面量）；Q8 维持 `pwd!@#qaz` 候选。
+
+## 第 156~160 轮补充（按用户指示：PC 逆向/APK 不再做，集中剩余方向）
+
+### 计算机类新增候选
+- **Q70（Python 转 exe 的工具）候选 = `pyinstaller`**：`/Users/Myuser/build/mysql_bk_w/` 是标准 PyInstaller 构建目录（`Analysis-00.toc`、`PYZ-00.pyz`、`base_library.zip`、`*.pkg`、`xref-*.html`、`warn-*.txt`）。
+- **Q69 候选 = `c42755`**：`/Users/Myuser/build/mysql_bk_w/mysql_bk_w.exe`（1,659,768 B）MD5 = `da7e953a8d8596d4531763d27bc42755`（后 6 位）；注意题面要的是满足「刘方」需求的那个 exe，若全盘还有 `mysql_bk_L` 变体需另算（当前全盘检索只有 `mysql_bk_w`）。
+- 全盘检索：镜像内**已无任何 `.py` 源文件**（脚本被删除或存放在 VeraCrypt 容器 `Documents/work` 中）；`liufang_20250929_183954.sql.tar.gz` 仍在 `Downloads`，OpenSSL `Salted__` 加密（Q73 需 Q68 的配置文档密码）。
+- `/文件加密精灵/` 下所有 `*.ini`/`*.ipz` 均为加密内容（`sz.ini` 560 B、`zlpzx.ini` 92 B、`yjmdwj.ini` 32 B、`mmts.ipz` 88 B 全为密文）⇒ Q60（粉碎文件名）需解密该工具配置或分析其可执行文件。
+
+### 已复核
+- Q62 = `51541`（`/Clash/clash.txt` = `hysteria2://20050105zhu@204.44.110.129:51541?...`，端口 51541）确认。
+- Q63 = `raid-5` 确认（mdadm level=5、raid_disks=8）。
