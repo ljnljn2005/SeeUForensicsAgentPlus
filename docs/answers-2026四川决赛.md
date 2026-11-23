@@ -263,3 +263,10 @@ W 盘未直接看到 pcap 目录，需在服务器/计算机检材内定位（�
 - `og.exe` 的 usage 文本是 **OpenPuff** 风格（`-[sS] <n> iteration start`、`-[kK] <key> key`、`-r retrieve message from data`、`-x <n> key derivations`、`-F[+-] steganalysis foiling`），配合主程序里的示例 `-k "pwd!@#qaz" -r mysecret.jpg addr.txt` ⇒ 疑似：用 OpenPuff 从 `mysecret.jpg` 提取 `addr.txt`，密钥 `pwd!@#qaz`。
 - 用户信息库为 **SQLCipher（加密 SQLite）**：字符串有 `Cipher: Password must be not empty`、`Cipher: sqlite3_key_v2 ...`、`DriverID=SQLite;Database=%s;Password=%s;CharacterSet=utf8`；另在 DataModule 资源中见 FireDAC 连接参数 `Password=abcd1234`、`Database=D:/Work/UserCenter/org_info.db`、`DriverID=SQLite`。
 - 下一步：① Q3 用 og.exe 的 md5（如需排除外层 zip 可再核）；② Q8 用 `pwd!@#qaz` 解 `addr.txt`；③ Q2/Q6/Q7 用 SQLCipher key（候选 abcd1234 及 org_info.db 用户表里的姓名密钥字段）尝试解密 `org_info.db`/用户信息库。
+
+## 第 153~154 轮：脱壳样本 DFM 字段与加密实现结论
+
+- 导入表有 CreateFileW(0x12FE3D0)/ReadFile(0x12FE0A8)/WriteFile(0x12FE428)/RegOpenKeyExW(0x12FDE18)，**没有 CryptEncrypt/CryptDecrypt/CryptAcquireContext** ⇒ 加密为程序自实现（静态链接/手写），不走系统 CryptoAPI。
+- 在 `.rdata/.data` 中搜索 DES S-box、DES PC-1、AES S-box 特征字节，**均无命中** ⇒ 主程序未内置标准 DES/AES 常量表（可能为 RC4/XOR 自定义，或加解密全部交给内嵌 og.exe）。
+- 在含 `pwd!@#qaz` 的 DFM 附近，UTF-16 字符串依次为：`og.exe`、`-k "pwd!@#qaz" -r mysecret.jpg addr.txt`、`open`、`addr.txt`、`real_name`、`gender`、`phone`、`id_number`、`birthday`、`code`、`address`、`header` ⇒ 该窗体即『本地用户信息』编辑界面，字段为姓名/性别/电话/身份证/生日/编码/地址，Q6 的『姓名密钥』对应 `real_name` 字段。
+- 结论：Q2/Q6 的密钥应在窗体逻辑或 SQLCipher 库参数中（候选 `abcd1234`）；Q4 的『解密工具加密密钥(0x 十六进制)』需深入 og.exe 或其调用参数（当前无 0x 字面量）；Q8 维持 `pwd!@#qaz` 候选。
