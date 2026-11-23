@@ -81,3 +81,13 @@ W 盘未直接看到 pcap 目录，需在服务器/计算机检材内定位（�
   - 密码公式：`md5(imei+uin)[:7]`、`md5(imei)[:7]`、`md5(imei+uin)` 全 32 位；
   - SQLCipher 参数：compatibility 1/2/3/4、page 1024/4096、kdf_iter 4000(SHA1)/64000(SHA512)/256000(SHA512)；
   - 全部 HMAC 校验失败 → 说明设备 IMEI 另有来源（可能是 MuMu 模拟器的伪造值，需从 `data/misc`/build.prop 或虚拟空间内的微信副本取），下一步用 `settings_system.xml`/`com.microvirt.*` 的 prefs 找 15 位 IMEI 或直接爆破常见模拟器 IMEI 表。
+
+## 十二、第 109 轮进展（Q39 = delay；虚拟空间/传输记录突破）
+
+| 题 | 答案 | 依据 |
+|---|---|---|
+| Q39「助记词2」PNG 上的第二个单词 | **delay** | 图片位于**双开/虚拟空间**：`com.yiqiang.xmaster/vprom/sys/sys01/storage/emulated/0/importFile/sdcard/importFile/imtoken助记词2_2.PNG`（1557x205，14,016 B）；图面 `助记词2: foil delay paddle obtain` |
+
+- 定位思路（可复用）：① 全盘扫 PNG 文件头但**按宽高筛选**（文本条图 700–2400 宽、高度 <500）→ 立即命中；② `com.excelliance.transfile/databases/records`（互传/快传 App）记录原路径 `imtoken助记词2.PNG` → `/sdcard/importFile/...`，说明该图是从主空间传到虚拟空间，主空间原文件已删除；③ 该传输记录里还有一条 `银行卡信息.png`（已删除，可能对应 Q47 的银行卡照片，可从 media 库缩略图恢复）。
+- 助记词进度：**1 = movie unlock boost segment**，**2 = foil delay paddle obtain**，3 = 文档「备忘录」只写标题（4 字符），单词尚未找到 —— 继续在虚拟空间/微信接收文件里找「助记词3」文档；也可以结合 BIP39 词表校验（12 词助记词，尾词为校验位）反推缺失词。
+- 微信库：从 MT 管理器 `.imprint` 拿到真实 IMEI **866718242903169**（同样含 mac `8c:fd:f0:d4:19:59`，MT 安装时间 2025-09-24 20:01:06），但 `md5(imei+uin)[:7]` 仍未解开 EnMicroMsg.db（各种 SQLCipher 参数），怀疑微信 8.x 用了不同的 KDF/iv 实现，下一步用 `wechat-dump-rs` 算法逐步对齐或替换 sqlcipher 版本。
