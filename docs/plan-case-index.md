@@ -3185,3 +3185,10 @@ REPORT {"ok":true,"clicked":true,"hasSteps":true,"hasStep1":true,"hasStep3":true
 - 密码学痕迹 `EVP_PKEY`/`AES:ALL:!aNULL`/`MD5` ⇒ Delphi 调 OpenSSL，AES 密钥应为代码常量（不在字符串面）。
 - 路线：IDA/Ghidra 定位 `AES_set_encrypt_key`/`EVP_EncryptInit_ex` 调用点回溯 16 字节 key；Q3 的解密工具需按生成的本地文件格式判定（大概率程序自带导出/或从同步地址下载）。
 - 教训：Delphi 中文 UI 串是 UTF-16LE 且夹在资源区，按 UTF-16 正则扫会因奇数对齐产垃圾；应按具体词（`密码`.encode('utf-16-le')）定位再解码周边。
+
+### 20.189 四川决赛虚拟磁盘（dynamic VHD）手工解析
+
+- 检材 `MBR-VHD.vhd`：dynamic VHD（footer `conectix`/type 3/3 GiB），BAT 块 2 MiB，**块首 512 B 位图必须跳过**（否则 MBR 读出全 0xFF）。
+- 分区 5 个：FAT32 500MB、NTFS 700MB、扩展分区内 FAT16 943,685,632 B + NTFS 629,112,832 B。
+- pytsk3 可直接读 raw（`pytsk3.Img_Info(raw)` + `Volume_Info` + `FS_Info(offset=start*512)`），FAT 删除项/LFN 需自写解析（`D:/sc2026-work/fat.py`）。
+- 教训：pytsk3 内置 EWF 支持取决于编译期 libewf（本机无）→ 用 `pyewf` + 自定义 `Img_Info`（`super().__init__()` 不传 type，`read/get_size` 覆盖）桥接；VHD 无内置支持 → 先转 raw 再交给 TSK。
