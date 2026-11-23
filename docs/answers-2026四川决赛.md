@@ -253,3 +253,13 @@ W 盘未直接看到 pcap 目录，需在服务器/计算机检材内定位（�
   - `FDConnectionDefs.ini` / `FDDrivers.ini`（FireDAC 配置）；
   - 一批中文 UI 文案（请输入正确的用户名 / 用户密码不正确 / 该用户不允许登录 / 系统用户管理），证明 Delphi VCL 界面结构。
 - 工具链结论：IDA 9.4 批处理与 IG5/Ghidra 均无法正确解析该样本（UPX+Delphi），radare2 6.2.1（WSL Kali）+ upx 脱壳是可用的静态路线。
+
+## 第 148 轮：脱壳样本资源提取（内嵌解密工具 og.exe）
+
+- `unpacked.exe` 的资源段里发现内嵌 ZIP（1,068,091 B，md5 cc5ee902a6b90c981148e1c8111f9178），含三个文件：
+  - `og.exe` 128,000 B，md5 **88728d92254b93377dc01183e33951cb**（疑似 Q3 的“解密工具”；radare2 识别为 PE32，未加壳）；
+  - `mysecret.jpg` 122,477 B，md5 7facc6351dc469ddbbac9e24604deb36（OpenPuff 隐写载体示例）；
+  - `cygwin1.dll` 2,295,944 B。
+- `og.exe` 的 usage 文本是 **OpenPuff** 风格（`-[sS] <n> iteration start`、`-[kK] <key> key`、`-r retrieve message from data`、`-x <n> key derivations`、`-F[+-] steganalysis foiling`），配合主程序里的示例 `-k "pwd!@#qaz" -r mysecret.jpg addr.txt` ⇒ 疑似：用 OpenPuff 从 `mysecret.jpg` 提取 `addr.txt`，密钥 `pwd!@#qaz`。
+- 用户信息库为 **SQLCipher（加密 SQLite）**：字符串有 `Cipher: Password must be not empty`、`Cipher: sqlite3_key_v2 ...`、`DriverID=SQLite;Database=%s;Password=%s;CharacterSet=utf8`；另在 DataModule 资源中见 FireDAC 连接参数 `Password=abcd1234`、`Database=D:/Work/UserCenter/org_info.db`、`DriverID=SQLite`。
+- 下一步：① Q3 用 og.exe 的 md5（如需排除外层 zip 可再核）；② Q8 用 `pwd!@#qaz` 解 `addr.txt`；③ Q2/Q6/Q7 用 SQLCipher key（候选 abcd1234 及 org_info.db 用户表里的姓名密钥字段）尝试解密 `org_info.db`/用户信息库。
