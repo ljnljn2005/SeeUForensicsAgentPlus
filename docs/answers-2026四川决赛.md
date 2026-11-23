@@ -303,3 +303,9 @@ W 盘未直接看到 pcap 目录，需在服务器/计算机检材内定位（�
 - Q55/Q56 是同一块盘的一对问题：Q56 明确说「恢复出该盘中 **FAT32 扩展分区结构**」，而五分区 VHD 中唯一「扩展分区内的逻辑卷 + 已被格式化、只剩 $ 元数据」的组合是 **逻辑 NTFS（start 4,302,912 扇区，长度 1,228,736 扇区）** ⇒ 该逻辑卷原先为 FAT32、后被格式化为 NTFS。
 - 因此 **Q55 主候选恢复为 `629112832`（分区长度 1,228,736×512）/ `629112320`（BPB total_sectors 1,228,735×512）**；此前第 163 轮把它改成 734,002,688 是把「NTFS 主分区（本来就是 NTFS 且空）」误当成被格式化分区，此项作废。
 - Q56 依据：该逻辑 NTFS 卷内检索 UTF-16「钱包」仅得 2 处高熵块残留（offset 31,365,884 / 99,448,638，非 32 字节对齐），说明旧 FAT32 目录扇区已被 NTFS 元数据覆盖；仍需在 `$LogFile`/未分配区找完整 LFN 链才能数出目录项数（候选 1）。
+
+### 第 165 轮：Q72 定案（RayLink 日志里的文件传输时间）
+- 关键目录：`/Users/Myuser/AppData/Roaming/RayLink/`（`raylink_client_2025-09-*.log`、`raylink_session_{7824,8824,9836}_2025-09-28.log`、`account_config.json` 等）；`/ProgramData/RayLink/`（`debug_0_2025-09-30.log` 1.06 MB、`debug_0_2025-10-04.log` 6.7 MB、`log/`、`SDN/`）。
+- **Q72 = `2025-09-28 23:52:31`**：`raylink_session_7824_2025-09-28.log` 中
+  `[2025-09-28 23:52:31.331] [debug] [6820] [DataClient.cpp:262] [DataClient::on_recv] open file: H:\代码\mysql_bk_L.py success`（同一毫秒 `close file`）⇒ 刘方的 `mysql_bk_L.py` 通过 RayLink 传到本机的时间。
+- 这也解释了 Q69 要的「满足刘方需求」的 exe：源脚本名 `mysql_bk_L.py`（L = 刘方），本机只有 `mysql_bk_w` 的 PyInstaller 构建产物（w = 王？）。
