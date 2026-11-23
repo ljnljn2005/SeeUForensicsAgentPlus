@@ -177,3 +177,10 @@ W 盘未直接看到 pcap 目录，需在服务器/计算机检材内定位（�
 - Q60：`C:/文件加密精灵/` 为「便捷加密精灵」安装目录（`便捷加密精灵.exe` 3,650,860 B、`hy/bkbug/rw/thrj.exe` 等），`临时目录/提示.txt` 仅说明该目录用于临时存放且退出即清空；粉碎记录未落在该目录，需查 Prefetch/USN Journal/`$LogFile`。
 - Q64：`Downloads/liufang_20250929_183954.sql.tar.gz`（1,053,232 B）头部为 `Salted__`（OpenSSL `enc` 加盐加密数据），不是 gzip/tar；需 Q68 的配置文档密码或脚本密钥才能解开，孙菊曹信息可能在解密后的 SQL 里。
 - 后台「Windows 卷全量遍历找 张兴何/孙菊曹/洪崖」任务仍在跑（`bash-7908fbfb1bc74ef8`）。
+## 第 121 轮：服务器检材定位
+
+- 检材一 `W:/服务器/检材一.E01`（50 GiB）：MBR `Linux 0x83`（start 2048，1 GiB）+ `LVM 0x8e`（start 2,099,200）；LVM PV 内有**两份元数据**：当前 seqno=1 只有 `swap`（992 extents），但同一 1MB 元数据区里残留旧副本含 `root` LV（11550 extents，PE 起始 992）⇒ root 文件系统在 PV 偏移 `pe_start(2048)+992*8192` 扇区处，读出的 magic 为 `XFSB`（XFS），pytsk3 不支持 XFS ⇒ Q74–Q82 需自写 XFS 读取器或 Linux 环境。
+- 检材二 `W:/服务器/检材二.E01`（200 GiB）：ext4 单分区（offset 1,048,576 可读）；`/etc/centos-release` = **CentOS Linux release 7.8.2003 (Core)**；`/etc/sysctl.conf` 含 `net.ipv4.tcp_max_syn_backlog = 1024`、`tcp_syncookies=1`、`tcp_max_tw_buckets=5000`。
+- **Q83 候选 = `/etc/sysctl.conf`**：题面「基于系统日志片段，找出导致 TCP backlog 设置无法生效的系统配置文件完整路径」——journal 里典型告警是 `The TCP backlog setting of 511 cannot be enforced because /proc/sys/net/core/somaxconn is set to the lower value of 128`，本机 sysctl 配置即 `/etc/sysctl.conf`（待核对是否 somaxconn 在其中）。
+- 检材二目录：`/home/CCY`（OIM 服务端，含 `lancher`、`nginx-admin`、`nginx-web`、`oim-server-*`、`jdk1.8.0_221`）、`/home/im/redis`（AOF 57 MB）、`/logger`、`/rw`、`/clear.sh`；`/etc/nginx/nginx.conf` 不存在（可能 nginx 在 `/home/CCY/nginx-admin/config` 或未装）。
+- 下一步：① 读 `/home/CCY/oim-server-manage-server` 配置（反向代理端口 Q85）与 jar 的 DM JDBC 版本（Q86）；② 找 git 仓库 `.git/config`（Q84 邮箱用户名）；③ Elasticsearch 数据（Q89 群消息条数）；④ 上传图片目录算 sha256（Q87）；⑤ 数据库/业务表（Q88 翻译机器人 ID、Q90 小雨末好友手机号、Q91 利息、Q92 消息回收站、Q93 账号数）。
