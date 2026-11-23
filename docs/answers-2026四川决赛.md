@@ -68,3 +68,16 @@ W 盘未直接看到 pcap 目录，需在服务器/计算机检材内定位（�
 - 微信（com.tencent.mm）关键参数：`shared_prefs/auth_info_key_prefs.xml` 的 `_auth_uin = 1311515847`（`system_config_prefs.xml` 的 `default_uin` 同值）；`shared_prefs/WLOGIN_DEVICE_INFO.xml` 的 `imei = 41666338313331373236623161616432`（十六进制 ASCII → `Afc8131726b1aad2`）。
 - 微信库：`data/data/com.tencent.mm/MicroMsg/6e30ed974586ce4cd765cebcdcdb7edb/EnMicroMsg.db`（1,331,200 B，SQLCipher 加密；同目录 `-wal`/`-shm`/`.ini`）。密码公式候选 `md5(imei+uin)[:7]` 得到 `524b79d`（imei 用 ASCII）或 `2842cb2`（imei 用原始 hex 串）；已尝试 SQLCipher v2/v3/v4 参数（sha1-4000 / sha512-64000 / sha512-256000、48/64 字节派生、1024/4096 页、多种 IV 与 AES-128/256 组合）均未解出头部 —— 说明该库可能是 **SQLCipher 4 + HMAC-SHA512（256000 次）且仍需正确 IV 派生**，或设备 IMEI 并非上述值。下一步：从 `EnMicroMsg.db.sm`/`.auth_cache`/`account.bin` 或虚拟空间内的微信副本交叉验证 uin/imei，并尝试开源脚本（wechat-dump-rs 算法）逐参数爆破。
 - 待解（手机）：Q35（wxid→手机号）、Q39（助记词2 PNG）、Q40（助记词3 文档）、Q41（助记词第 12 词）、Q42（QQ 邮箱 850563586 姓名）、Q43~Q45（发送应用/DB 密码/文档密码）、Q46（厉明门牌号）、Q47~Q48（important1.xlsx 与启动密码）。
+
+## 十一、第 108 轮进展（Q42 + 微信库/QQ 邮箱深挖）
+
+| 题 | 答案 | 依据 |
+|---|---|---|
+| Q42 邮箱收件人 QQ「850563586」的姓名 | **天天开心** | `com.tencent.androidqqmail/databases/QMMailDB` 的 `QM_CONTACT`（address=`850563586@qq.com`, name=`天天开心`, pinyin=TTKX）与 `QM_REF_MAIL_ADDR`（addrName=天天开心） |
+
+- QQ 邮箱附件证据：`QM_MAIL_ATTACH` 表明 `important1.xlsx`（12,288 B, md5 记录在库）由 `2407562378@qq.com`（昵称「领家女孩」）发给 `850563586@qq.com`，邮件正文「你这文档密码这么复杂怎么记的啊」→ 说明文档密码与 **助记词** 有关（Q45 很可能是助记词某几个词/顺序），与 Q39~Q41 强耦合。
+- 微信库解密进展（仍未解出）：确认 `MicroMsg/6e30ed…` 目录名 = `md5("mm"+uin)`（uin=1311515847），即 uin 正确；已安装 `sqlcipher3-wheels` 并逐项试过：
+  - 设备标识候选：`WLOGIN_DEVICE_INFO.imei` 十六进制串及其 ASCII 解码 `Afc8131726b1aad2`、`settings_secure.android_id=9b70401cb21c84a3`、`settings_ssaid` 中 com.tencent.mm 的 `5a7b46421cfb2e0c`、`1234567890ABCDEF`；
+  - 密码公式：`md5(imei+uin)[:7]`、`md5(imei)[:7]`、`md5(imei+uin)` 全 32 位；
+  - SQLCipher 参数：compatibility 1/2/3/4、page 1024/4096、kdf_iter 4000(SHA1)/64000(SHA512)/256000(SHA512)；
+  - 全部 HMAC 校验失败 → 说明设备 IMEI 另有来源（可能是 MuMu 模拟器的伪造值，需从 `data/misc`/build.prop 或虚拟空间内的微信副本取），下一步用 `settings_system.xml`/`com.microvirt.*` 的 prefs 找 15 位 IMEI 或直接爆破常见模拟器 IMEI 表。
