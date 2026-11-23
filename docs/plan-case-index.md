@@ -3178,3 +3178,10 @@ REPORT {"ok":true,"clicked":true,"hasSteps":true,"hasStep1":true,"hasStep3":true
 - 单测 `tests/media-recover.test.mjs` 4 例（自造 PNG：恒好不变 / 篡改宽高+CRC / 只给高度反推 / 非 PNG 拒绝），`npm test` 257/257。
 - 技能 `resources/forensics/skills/android-media-recover/SKILL.md`：修图 + 按宽高筛条图 + QQ `.thumbnails`/media 库/互传 `FileRecord`/双开空间四条恢复路径 + WAL 注意点。
 - 教训：Node 内置 `zlib.crc32` 的输入必须与 PNG 规范一致（type+data）；写 CRLF/正则在 python heredoc 与 node -e 里都会被吃反斜杠，统一用 `String.fromCharCode()` 或 write 工具整文件写。
+
+### 20.188 四川决赛 PC 逆向静态勘察（Q2–Q8 未解，路线已定）
+
+- 检材 `环球财源用户管理中心v2.exe`（8 MB，Delphi，2022-04-19）：单 PE、无内嵌子文件；ASCII 串 98,058 条；`密码/姓名/身份证/地址/电话/出生` 为 DFM 表单字段（UTF-16LE），`密钥/邀请/同步` 无明文。
+- 密码学痕迹 `EVP_PKEY`/`AES:ALL:!aNULL`/`MD5` ⇒ Delphi 调 OpenSSL，AES 密钥应为代码常量（不在字符串面）。
+- 路线：IDA/Ghidra 定位 `AES_set_encrypt_key`/`EVP_EncryptInit_ex` 调用点回溯 16 字节 key；Q3 的解密工具需按生成的本地文件格式判定（大概率程序自带导出/或从同步地址下载）。
+- 教训：Delphi 中文 UI 串是 UTF-16LE 且夹在资源区，按 UTF-16 正则扫会因奇数对齐产垃圾；应按具体词（`密码`.encode('utf-16-le')）定位再解码周边。
