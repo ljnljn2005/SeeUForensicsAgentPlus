@@ -157,3 +157,13 @@ W 盘未直接看到 pcap 目录，需在服务器/计算机检材内定位（�
 - **Q49 候选 = 2025-09-28 10:27:40**：Security.evtx 的 4624 中 Myuser 共 22 条，最早一条 LogonType=2；另 /Users/Myuser 目录 crtime=1758783517 = 2025-09-25 14:58:37（CST，OOBE 建 profile），需按题意二选一。
 - Q50 线索：`Windows/Prefetch/MMC.EXE-8F0FB2DD.pf` 存在（组策略编辑器由 mmc.exe 启动），ProfileList 只有 S-1-5-21-...-1001 = C:\Users\Myuser（无 Administrator 配置文件）⇒ 账户候选 Myuser。
 - Q52/Q59 未定：/Users/Myuser 下 1,264 文件、67 张图（几乎全为 OneDrive 图标），Pictures/逍遥安卓照片 为空；未见【张兴何】文件与洪崖洞照片 EXIF。
+## 第 117 轮：Q61/Q62 定案、Q65 候选与照片线索
+
+- **Q61 = IMG_0065.JPG**：`AppData/Roaming/Everything/Run History.csv`（Filename,Run Count,Last Run Date）三条记录，FILETIME 换算（东八区）：
+  - `I:/哪吒-动态壁纸/iOS/IMG_0065.JPG` → **2025-10-04 15:47:58.385571**（与题面 15:47:58 精确吻合）
+  - `C:/Users/Myuser/AppData/Local/Temp/2025爆款电影《哪吒之魔童闹海》作文素材…docx` → 15:47:27
+  - `C:/文件加密精灵/便捷加密精灵.exe` → 15:46:05
+- **Q62 = 51541**：`C:/Clash/clash.txt` 内容 `hysteria2://20050105zhu@204.44.110.129:51541?insecure=1&sni=www.bing.com#@FreakConfig` ⇒ Clash for Windows 代理节点端口 51541（另有 `AppData/Roaming/clash_win` 配置目录）。
+- **Q65 候选 = 20050105zhu**：`Documents/work`（52,428,800 B）头部全随机 ⇒ VeraCrypt 加密容器；`AppData/Roaming/VeraCrypt/Configuration.xml` 关闭卷历史（SaveVolumeHistory=0），密码需按个人习惯推测——代理凭据 `20050105zhu`（生日 2005-01-05 + 姓名拼音）是最像样的候选。
+- 照片线索：五分区 VHD 的 `I:/哪吒-动态壁纸/iOS/IMG_0056..0067.JPG` 全部 1080x1920；0065~0067 是真 JPEG、0056~0064 实为 HEIC（ftyp 头，扩展名改成 .JPG），解码后均无 EXIF（是模拟器 1080x1920 截图/壁纸，非拍摄照片）⇒ 洪崖洞照片（Q59）不在此目录，需从 `Pictures/逍遥安卓照片`（E01 中为空）的已删除文件或缩略图缓存恢复。
+- Q60（文件粉碎工具）线索：`C:/文件加密精灵/便捷加密精灵.exe`（Everything 历史中运行过）与桌面 LNK；待查 Prefetch/注册表确认其粉碎记录。
