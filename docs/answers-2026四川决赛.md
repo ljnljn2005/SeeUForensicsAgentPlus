@@ -184,3 +184,10 @@ W 盘未直接看到 pcap 目录，需在服务器/计算机检材内定位（�
 - **Q83 候选 = `/etc/sysctl.conf`**：题面「基于系统日志片段，找出导致 TCP backlog 设置无法生效的系统配置文件完整路径」——journal 里典型告警是 `The TCP backlog setting of 511 cannot be enforced because /proc/sys/net/core/somaxconn is set to the lower value of 128`，本机 sysctl 配置即 `/etc/sysctl.conf`（待核对是否 somaxconn 在其中）。
 - 检材二目录：`/home/CCY`（OIM 服务端，含 `lancher`、`nginx-admin`、`nginx-web`、`oim-server-*`、`jdk1.8.0_221`）、`/home/im/redis`（AOF 57 MB）、`/logger`、`/rw`、`/clear.sh`；`/etc/nginx/nginx.conf` 不存在（可能 nginx 在 `/home/CCY/nginx-admin/config` 或未装）。
 - 下一步：① 读 `/home/CCY/oim-server-manage-server` 配置（反向代理端口 Q85）与 jar 的 DM JDBC 版本（Q86）；② 找 git 仓库 `.git/config`（Q84 邮箱用户名）；③ Elasticsearch 数据（Q89 群消息条数）；④ 上传图片目录算 sha256（Q87）；⑤ 数据库/业务表（Q88 翻译机器人 ID、Q90 小雨末好友手机号、Q91 利息、Q92 消息回收站、Q93 账号数）。
+## 第 122 轮：服务器检材二（Q84/Q85）
+
+- **Q84 = gitlab_admin_021e46**：`/root/.gitconfig` 为 `[user] email = gitlab_admin_021e46@example.com / name = Administrator` ⇒ 邮箱用户名部分 = `gitlab_admin_021e46`。
+- **Q85 = 13000**：`/home/CCY/nginx-admin/config/conf.d/default.conf` 中 `location ~ /manage-server/* { proxy_pass http://127.23.194.157:13000; ... }` ⇒ 后端管理接口反向代理端口 13000。
+- 旁证：仓库 remote `http://172.23.194.159:9999/first_dragon/ccy.git`（GitLab 端口 9999）；`/home/CCY/nginx-{admin,web}/config/nginx.conf` 里 `include /etc/nginx/conf.d/*.conf`、`client_max_body_size 500m`、`keepalive_timeout 70s`。
+- 反取证痕迹：`/logger/clean_docker_log.sh`（清空 `/var/lib/docker/containers/*/*-json.log`）；`/clear.sh`、`/rw/store/user.dat.bak`（0 字节）。
+- Q86 线索：后端管理 jar 在 `/home/CCY/oim-server-manage-server/*.jar`，需列 jar 内 `BOOT-INF/lib/DmJdbcDriver*.jar` 取版本。
