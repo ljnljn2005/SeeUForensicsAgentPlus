@@ -104,6 +104,11 @@ SeeUForensicsAgentPlus 的版本更新记录（新 → 旧）。每个版本的�
 
 ## 未发布
 
+
+- **新增 `tools/media-recover.mjs`**（端到端可跑）：`repairPngSize()` 修复被篡改宽高/CRC 的 PNG（IDAT 长度反推真实尺寸并重算 CRC，CRC 覆盖 type+data）；CLI `node tools/media-recover.mjs png --in a.png --out b.png`；`tests/media-recover.test.mjs` 4 例（恒好图片不变、宽高篡改+CRC 错可修复、给定高度反推宽度与不匹配报错、非 PNG 拒绝）。
+- **新增随包技能 `android-media-recover`**：手机图片/文档被破坏或已删除时的恢复套路（修 PNG、按宽高筛文本条图、QQ 缩略图/媒体库/互传记录/双开空间四路回收已删图片）。
+
+
 ### v0.3.49（2026-11-23）—— 最近导出按体积排序
 
 - 「最近导出」新增**按体积排序**切换按钮（`按时间 ↓` / `按体积 ↓`）：清理空间时点一下，最大的导出排在最前；当前模式按钮高亮。

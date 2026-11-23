@@ -3171,3 +3171,10 @@ REPORT {"ok":true,"clicked":true,"hasSteps":true,"hasStep1":true,"hasStep3":true
 
 - `exportsSort`（time/size）状态 + `data-export-sort` 按钮；列表先过滤再 `sort`（体积模式按 `sizeBytes` 降序）。
 - 产物 NSIS 320,047,725 B（blockmap 332,716）、portable 270,614,284 B、asar 566,558,244 B（32,968）；启动 34,270 / 103,933 ms；打包态 `m2ok:true`（`exportsSortOk`）、settings `ok:true`（0.3.49）。
+### 20.187 图片修复与已删图片恢复工具（来自四川决赛 Q38/Q39）
+
+- `tools/media-recover.mjs`：`readPngChunks()`/`crcOk()`（CRC 覆盖 `type + data`，初版只算 data 导致自测误报）/`repairPngSize(buf,{width,height})`（IDAT 解压后按 `height*(1+width*4)` 反推真实宽高，写回 IHDR 并重算 CRC，返回 `{buffer,declared,repaired,changed,rawBytes}`）/`runCli()`。
+- CLI 实测：`node tools/media-recover.mjs png --in ".../imtoken助记词1.PNG"` → `declared 899x222 → repaired 1809x222, changed true, rawBytes 1,606,614`（与人工分析一致）。
+- 单测 `tests/media-recover.test.mjs` 4 例（自造 PNG：恒好不变 / 篡改宽高+CRC / 只给高度反推 / 非 PNG 拒绝），`npm test` 257/257。
+- 技能 `resources/forensics/skills/android-media-recover/SKILL.md`：修图 + 按宽高筛条图 + QQ `.thumbnails`/media 库/互传 `FileRecord`/双开空间四条恢复路径 + WAL 注意点。
+- 教训：Node 内置 `zlib.crc32` 的输入必须与 PNG 规范一致（type+data）；写 CRLF/正则在 python heredoc 与 node -e 里都会被吃反斜杠，统一用 `String.fromCharCode()` 或 write 工具整文件写。
