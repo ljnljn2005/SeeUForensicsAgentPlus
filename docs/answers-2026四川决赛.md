@@ -212,3 +212,12 @@ W 盘未直接看到 pcap 目录，需在服务器/计算机检材内定位（�
 - Q82（GitLab 维护者成员姓名）：/var/opt/gitlab/postgresql/data 仅 112 MB，按字符串扫描未发现有效 users/members 记录（只有二进制噪声），仓库数据又已被删除 ⇒ 该题暂不可解。
 - Q74 候选 = **16**（KB）：XFS 根卷内 /etc/sysctl.conf、/etc/sysctl.d/*.conf、/etc/security/limits.conf 均未显式设置 mqueue 限制（limits.conf 里 msgqueue 行被注释），因此 POSIX 消息队列使用内核默认 MSGMNB=16384 字节 = 16 KB。
 - 另：/etc/sysctl.d/ 下只有 gitlab 生成的 kernel.sem/shmall/shmmax/somaxconn 空文件（无内容），可排除 Q83 指向它们。
+## 第 131 轮：APK 检材（雷电模拟器 .ldbk）解包与 Q22/Q23/Q24
+
+- `.ldbk` 实为 7z 容器，内含 `data.vmdk`（912 MB，MBR：p1 512 MB@1048576、p2 274 GB@537919488，ext4）、`sdcard.vmdk`（66 MB）、`leidian.config`（4009 B）。
+- 自写 VMDK 稀疏盘读取器（KDMV：capacity@12、grainSize@20、numGTEsPerGT@44、gdOffset@56；每 grain 64 KB）并桥接 pytsk3.Img_Info，直接以 offset=537919488 打开 ext4，**无需解压 274 GB**。
+- **Q22 = 3d167332f566586c7914333d486837f5**：涉案 APP「极客传媒」= `com.aepzvpgobsa.joksthtkug.eglyjdlct`（`resources.arsc` 内含「极客传媒」UTF-8），`/app/com.aepzvpgobsa.joksthtkug.eglyjdlct-1/base.apk` 52,799,382 B 的 MD5。
+- **Q23 = 18012345678**：`leidian.config` 的 `propertySettings.phoneNumber`。
+- **Q24 候选 = 154c78c17b7f9c18**：`leidian.config` 的 `propertySettings.phoneAndroidId`（运行时 `settings_secure.xml` 中 android_id = cf32cf64f8802bcd，按题面『模拟器检材设置的 AndroidID』取配置值）。
+- 其他环境值：IMEI 353512029776322、IMSI 460003909841584、SIM 序列号 89860059484420893851、型号 SM-N9700、MAC 00DB43BC5547、模拟器名『模拟器检材』。
+- 已装应用（/app）：`com.aepzvpgobsa.joksthtkug.eglyjdlct`（52.8 MB，极客传媒）、`com.android.flysilkworm`（27.9 MB）、`com.mlvvsv.auerdvlzgrmsqzbl.tgkowhtxa`（目录读取出错）。
