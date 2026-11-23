@@ -131,3 +131,12 @@ W 盘未直接看到 pcap 目录，需在服务器/计算机检材内定位（�
 - FAT32 主分区根目录：`PIC01…PIC09` 空目录 + **一个已删除目录（LFN=新建文件夹，短名 `~1`，簇 12 为空）** ⇒ Q57 要看该目录项被改成什么（需逐字节看 0xE5 后的短名/LFN 校验）。
 - 逻辑 NTFS 分区：`/importent/文件密码.png`（236,173 B）⇒ Q58 的「原始文件大小」需与其它副本/`$MFT` 的 real size 对照。
 - `钱包` 字符串命中：主 NTFS 分区数据区 1 处（GBK）、逻辑 NTFS 分区 2 处（UTF-16LE），但目录项名未直接命中「钱包.png」⇒ Q56 需按 FAT32 扩展分区（逻辑 FAT16 卷）的目录项/LFN 逐项找（LFN 条目数按 0x0F 连续条目计数）。
+
+## 第 114 轮补充：Recent 快捷方式锁定原始路径（Q55–Q58 关键）
+
+- OS 分区（disk.E01 GPT 第 7 分区 offset 649216×512）/Users/Myuser 的 `AppData/Roaming/Microsoft/Windows/Recent/`：
+  - `文件密码.png.lnk`（582 B）目标 `I:\importent\文件密码.png` ⇒ 五分区 VHD 曾被挂载为 **I:**；
+  - `钱包.png.lnk`（581 B）目标 `E:obo\<长文件名>.png` ⇒ VHD 的 FAT32 分区曾挂载为 **E:**，存在 `obo\` 目录与「…钱包.png」文件（bobo 当前不在根 ⇒ 已删除/改名，需 FAT 目录项恢复）。
+- 结论调整：Q56 的「FAT32 扩展分区结构」= E:（524,288,000 B FAT32 主分区）；Q58 的「文件密码.PNG」= I: 上 `/importent/文件密码.png`（`$DATA 236,173 B`，`$FILE_NAME allocated=237,568 / real=0`）。
+- 待补：Q55 格式化分区判定、Q56 LFN 名称字符数（恢复 bobo 目录项）、Q57 改名数值、Q58 原始大小。
+
