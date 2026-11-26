@@ -309,3 +309,11 @@ W 盘未直接看到 pcap 目录，需在服务器/计算机检材内定位（�
 - **Q72 = `2025-09-28 23:52:31`**：`raylink_session_7824_2025-09-28.log` 中
   `[2025-09-28 23:52:31.331] [debug] [6820] [DataClient.cpp:262] [DataClient::on_recv] open file: H:\代码\mysql_bk_L.py success`（同一毫秒 `close file`）⇒ 刘方的 `mysql_bk_L.py` 通过 RayLink 传到本机的时间。
 - 这也解释了 Q69 要的「满足刘方需求」的 exe：源脚本名 `mysql_bk_L.py`（L = 刘方），本机只有 `mysql_bk_w` 的 PyInstaller 构建产物（w = 王？）。
+
+### 第 170 轮：从 `E:\e6sichuanfinal\staging\e01epo_ccy` 恢复 ccy 仓库（Q80/Q82）
+
+> 来源说明：该目录是 2026-11-21 的一次 Sichuan 取证 staging 产物（`/e/2026sichuanfinal` 被 Windows 程序解析成 `E:\e\...`），内含**裸 git 仓库** `repo_ccy`（7 个提交、packed-refs 完整）。
+
+- **Q80 = `dm`**：仓库首次提交为 `7d6f4bb`「Initial commit」，作者 `Mariy <mariy@gmail.com>`，时间 `2025-10-07 19:06:51 +0800`；`git branch --contains 7d6f4bb` 只包含 **`dm`**。
+- **Q82 候选 = `Mariy`**：两个分支共 7 个提交，作者分布 `Administrator <gitlab_admin_021e46@example.com>` ×2（分支 main：`ff1c2b4 fist ook`、`ff0a5c9 删除oim-server-manage-server-ok.jar`）、`Mariy` ×5（分支 dm，含 Initial commit 与 `ef91fb9 dm版`、`b9b1a9f Merge ... first_dragon/ccy`）。
+- 分支共两个：`main`（ff0a5c9）、`dm`（49d58d5）。
