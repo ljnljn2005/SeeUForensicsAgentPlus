@@ -121,3 +121,19 @@ SEEU_DEV_MULTI=1 SEEU_NO_KILL=1 SEEU_UI_EXE="D:/.../release/win-unpacked/SeeUFor
 结果 `m2ok:true`：`kpiSources:true`、`entityTotal:120004`（分页正常）、`continueScanResumeHint:true`（4 万条 2 字词扫描触发预算截断、「继续扫描」有续扫提示）、`idxChainDeepOk:true`、`searchLongOk:true`、`recordsFilterOk:true`。
 
 > 注意：`SEEU_DSH_HOME` / `SEEU_USER_DATA` 必须是**绝对路径**（m2 脚本要用它预置活动历史，相对路径会被插件按 dsh 进程 cwd 解析）。
+
+## 增量导入（v0.3.51 起）
+
+`--append` 重跑不再总是全量导出，而是先做两级判断：
+
+1. **文件身份**：比较 `.ddb/.taac` 的 `size` + `mtimeMs` 与上次指纹（存在 `manifest.sources[].fingerprint.identity`）；
+2. **表行数**：身份一致 → 直接跳过（`skipped:true`）；身份变化但仍需要确认时，用 `dump.py --stats-only` 只读行数（不导数据），与上次 `fingerprint.tables` 对比。
+
+只有行数变化的表才会被 `--tables` 导出并入库（`origin_record_id` 去重兜底）。实测模板案件：
+
+| 场景 | 耗时 | 结果 |
+|---|---|---|
+| 首次导入 | 2,872 ms | 8 表 / 14 行 |
+| `--append`（源库未变） | **212 ms** | `skipped:true`，0 次导出 |
+
+用法不变：`npm run meiya:import -- --case <案件目录> --db <case-index.db> --append`。

@@ -3237,3 +3237,10 @@ REPORT {"ok":true,"clicked":true,"hasSteps":true,"hasStep1":true,"hasStep3":true
 - 新增 `scripts/make-demo-index.mjs`（开发脚本，不进打包）：`DDL`+`TYPED_DDL` 建库 → 5 类 artifact（微信/QQ/支付宝/电话/Safari）→ N 条 record+FTS+entity（默认 40000，实体值按序号差异化）→ typed 投影（msg 60/call 30/web 30/contact 20）→ `meta.stats_json`+`manifest.json` → 可选 `importMeiyaCase` 合并美亚同一库；输出 JSON 摘要（5.4 s 生成 40,014 记录 / 135,001 实体 / 56 MB）。
 - 打包态回归（`release/win-unpacked` + v0.3.50）：`m2-ui-check` → **`m2ok:true`**，`kpiSources:true`（来源 KPI：火眼 40000 · 美亚 14）、`entityTotal:120004` 分页正常、`continueScanResumeHint:true`（2 字词预算截断+续扫提示）、`idxChainDeepOk:true`、`searchLongOk:true`、`recordsFilterOk:true`。
 - 坑：① m2 需要绝对 `SEEU_DSH_HOME`/`SEEU_USER_DATA` 才预置活动历史；② 演示记录时间要落在最近 7 天（活动条形/时间范围断言），否则「最近活动」当天 0 行导致 `activityOpenNoteOk` 失败；③ 短词「继续扫描」断言需要数据量足够大让预算截断（800 条 <1.5 s 扫完 → `continueScanResumeHint:false`）。
+
+### 20.194 美亚增量导入（文件身份 + 表行数指纹）（第 168 轮）
+
+- `tools/meiya-index/dump.py` 新增 `--stats-only`：只输出 `__stats__`（各表行数），不导出数据行，`dump_duckdb/dump_sqlite` 同步支持。
+- `tools/meiya-index/import.mjs` 新增 `sourceIdentity()`（size+mtimeMs）、`changedTables()`（只挑行数变化的表，忽略 0 行表）、`scanMeiyaStats()`（跑 `--stats-only` 并解析）、`readMeiyaFingerprint()`；`importMeiyaCase` 在 `--append` 且未显式 `--tables` 时：身份一致 → 直接返回 `{skipped:true}`；身份变化 → 表行数对比，无变化则只更新指纹后跳过，有变化则只导出变化表（`options.tables = changed`）；成功后把 `fingerprint {identity, tables, checkedAt}` 写进 manifest 的美亚来源条目。
+- 文档：`docs/meiya-import.md` 新增「增量导入」段（含实测：首导 2,872 ms / 增量跳过 **212 ms**）。
+- 测试：`tests/meiya-import.test.mjs` 端到端改为「首导 3 行 → 二次 append 跳过 → 源库加 1 行再 append 增量导入到 4 行」，并断言 manifest 指纹；另加 `changedTables/sourceIdentity` 单测 → `npm test` **269/269**、`check:overlay` OK。
