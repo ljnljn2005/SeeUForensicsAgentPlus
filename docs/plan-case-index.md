@@ -3387,3 +3387,9 @@ REPORT {"ok":true,"clicked":true,"hasSteps":true,"hasStep1":true,"hasStep3":true
 - 打包前把上一轮「实体级跨来源融合」与「补齐的 MCP `index_duplicate_tables` / 弹窗两个分区」一起进包；`npm version 0.3.57`、build、asar-0357 自检（新增 3 项）全绿。
 - 产物与回归见 `docs/packaging.md` 的「v0.3.57 回归验证」；打包态 m2 首次带出**正向数据断言**：注入夹具后 `dupTablesOk:true`（1 组重复）、`entityFusionOk:true`（1 个跨来源实体）。
 - 坑：e2e 的 `m2ok` 表达式新增两个断言后，若断言代码写在 `for…break` 轮询内会永远不执行、字段静默 undefined；`ev()` 才是 m2 的 CDP 求值助手（`js()` 不存在，异常被 `catch {}` 吞掉）。
+
+### 20.215 导入吞吐基准脚本
+
+- 新增 `scripts/perf-import.mjs`（`npm run perf:import`）：`--rows`（默认 10000）/`--tables`（默认 20）/`--json`/`--reuse`/`--out`；内部用 `resolvePython()` 调 python duckdb 生成合成 `.ddb`（表 `bench_msg_NN`，列 id/ts/content/url/phone/account/extra，含 138 手机号与 URL 便于实体抽取），再用 `importMeiyaCase()` 跑两遍（`SEEU_MEIYA_SAFE_WRITE=1` 为安全写，否则快速写），打印「模式/记录数/耗时/行每秒/库大小」与倍率，记录数为 0 时 `PERF-FAIL` 退出 1。
+- 实测（16 表 × 8,000 行 = 128,000 行）：安全写 25,686 ms / 4,983 行/秒；快速写 18,183 ms / 7,040 行/秒；**1.41×**；库 223.8 MiB。
+- 坑：`importMeiyaCase()` 的返回是**扁平对象**（`{ok,db,caseNumber,eid,tables,records,entities,artifacts,elapsedMs,manifestPath,fingerprint}`），不是 `{counts:{...}}`；目标库参数名是 `dbPath` 不是 `db`。

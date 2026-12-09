@@ -75,7 +75,8 @@
     "test:e2e:mcp-live": "node scripts/e2e/seeu-mcp-live-check.mjs",
     "perf:index": "node scripts/perf-index.mjs",
     "meiya:import": "node tools/meiya-index/cli.mjs",
-    "meiya:scan": "node tools/meiya-index/cli.mjs --scan"
+    "meiya:scan": "node tools/meiya-index/cli.mjs --scan",
+    "perf:import": "node scripts/perf-import.mjs"
   },
   "dependencies": {
     "@deepseek-ai/cordis-plugin-group": "1.1.0",
