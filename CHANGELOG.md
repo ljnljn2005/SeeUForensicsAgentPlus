@@ -2,6 +2,14 @@
 
 SeeUForensicsAgentPlus 的版本更新记录（新 → 旧）。每个版本的产物大小、验证结果与已知限制另见 `docs/packaging.md` 与对应的 GitHub Release。
 
+## v0.3.53
+
+火眼 + 美亚同库的第四阶段：重复能看出来，**对不上的地方也能标出来，且能直接导出成交付用的清单**。
+
+- **冲突标记**：面板「跨来源重复…」与 MCP `index_duplicates` 现在区分「重复」与「冲突」——按「应用 + 时间 + 正文前 40 字」配对，再逐字段比对 app/ts/账号/类别/正文；前缀一致但其余不一致的组标为**冲突**，并列出「字段不一致：text、account」；汇总行显示「发现 N 组（重复 X · 冲突 Y）」。
+- **导出清单 CSV**：面板新增【导出清单 CSV】（`GET /export/duplicates.csv`），列含 `类型/时间/应用/摘要/来源数/条数/差异字段/来源构成`，UTF-8 BOM，可直接交给研判报告或 Excel；响应头带 `x-seeu-conflicts`/`x-seeu-partial`。
+- **演示与回归**：演示库注入一对冲突记录；打包态 m2 断言 `dupCount:"2"`、`dupConflictOk`、`dupCsvOk`；`tests/dedup.test.mjs` 7 例。
+- **打包**：NSIS `320,070,768 B`（blockmap 332,238）、portable `270,626,913 B`、`app.asar` `566,646,354 B`（32,981 entries）、目录版 `1,262,859,250 B`；asar 自检 **198 项 checks 全 true**；目录版首启 38,088 ms、便携版 51,049 ms；打包态 m2 → `m2ok:true`（`dupCount:2`、`dupConflictOk`、`dupCsvOk`）、`settings-check` → `ok:true`；`npm test` 275/275。
 ## v0.3.52
 
 火眼 + 美亚同库的第三阶段：同库里的「重复解析」现在能看出来。
@@ -135,18 +143,6 @@ SeeUForensicsAgentPlus 的版本更新记录（新 → 旧）。每个版本的�
 - `search-filter-check`（2 字关键词 `20`）：`ok:true`、服务端导出 **10,966 行**（`x-seeu-partial:1`）、等待 7.2 秒。
 
 ## 未发布
-
-### 跨来源重复 → 冲突标记（v0.3.53）
-
-- 面板「跨来源重复…」与 MCP `index_duplicates` 现在区分「重复」与「冲突」：前缀一致但正文/账号/类别不一致的组会标记为**冲突**，并列出「字段不一致：text」等差异；汇总行显示「发现 N 组（重复 X · 冲突 Y）」。
-- 演示库注入一对冲突记录，m2 打包态回归断言 `dupCount:2` 与冲突徽标；`tests/dedup.test.mjs` 7 例。
-- 面板「跨来源重复…」新增【导出清单 CSV】（`GET /export/duplicates.csv`，列含类型/差异字段/来源构成，UTF-8 BOM），m2 断言 `dupCsvOk`。
-
-
-
-- **新增 `tools/media-recover.mjs`**（端到端可跑）：`repairPngSize()` 修复被篡改宽高/CRC 的 PNG（IDAT 长度反推真实尺寸并重算 CRC，CRC 覆盖 type+data）；CLI `node tools/media-recover.mjs png --in a.png --out b.png`；`tests/media-recover.test.mjs` 4 例（恒好图片不变、宽高篡改+CRC 错可修复、给定高度反推宽度与不匹配报错、非 PNG 拒绝）。
-- **新增随包技能 `android-media-recover`**：手机图片/文档被破坏或已删除时的恢复套路（修 PNG、按宽高筛文本条图、QQ 缩略图/媒体库/互传记录/双开空间四路回收已删图片）。
-
 
 ### v0.3.49（2026-11-23）—— 最近导出按体积排序
 

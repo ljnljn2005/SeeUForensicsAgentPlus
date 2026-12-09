@@ -1396,3 +1396,14 @@ asar 自检（`.probe/asar-026-check.mjs`：`@electron/asar.listPackage` 条目�
 - 打包态 m2（4 万条火眼 + 15 条美亚，含 1 条注入的跨来源重复）→ **`m2ok:true`**：`dupDialogOk:true`、`dupCount:"1"`、`dupHead:"来源记录：pf 40000 · meiya 15 · 驱动方 meiya · 已扫描 15 行"`、`meiyaScanOk:true`、`kpiSources:true`、`entityTotal:120004`。
 - 打包态 `settings-check --exe …/win-unpacked-0352/SeeUForensicsAgentPlus.exe` → `ok:true`（体检 8 项、`toolsRows:3`、`errors:[]`）。
 - 坑：多开 Electron 后立刻跑 settings-check，mock 网关首次探测可能 8 秒超时（`模型探测超时 8000ms`）——先 `taskkill electron/SeeUForensicsAgentPlus` 再跑即可，一次通过。
+
+### v0.3.53 回归验证（第 175 轮：冲突标记 + 跨来源清单 CSV）
+
+- 打包：`npx electron-builder --win --x64 -c.directories.output=release-0353`（exit 0，约 14 分钟，无证书跳过签名）。
+- 产物：NSIS `320,070,768 B`（blockmap `332,238 B`）、portable `270,626,913 B`、`app.asar` `566,646,354 B`（32,981 entries）、目录版总计 `1,262,859,250 B`；目录版放 `release/win-unpacked-0353/`（`release/win-unpacked` 仍被旧进程占用）。
+- asar 自检 `.probe/asar-0353-check.mjs`：`entries 32981`、`missing []`、**198 项检查全 true**（新增 `dupCsvRoute`/`dupCsvUi`/`dedupConflict`/`dupCsvHelper`）。
+- 启动：目录版 `--port 9671` → `ok:true, 38088 ms`；portable `--port 9672` → `ok:true, 51049 ms`（首次新二进制受 AV 扫描影响偏慢）。
+- 打包态 m2（4 万条火眼 + 15 条美亚，含注入的重复与冲突各一对）→ **`m2ok:true`**：`dupDialogOk`、`dupConflictOk`、`dupCsvOk`、`dupCount:"2"`、`meiyaScanOk`、`kpiSources`、`entityTotal:120004`。
+- 导出落盘：`重复冲突清单-seeu-demo-20261210-015112.csv`（BOM=true，两行冲突，差异字段 `account/category/text` 与 `account/text`）。
+- 打包态 `settings-check --exe …/win-unpacked-0353/SeeUForensicsAgentPlus.exe` → `ok:true`（体检 8 项、`toolsRows:3`、`errors:[]`）。
+- 坑：BOM 仍要靠客户端补（`fetch().text()` 吞 BOM）；settings-check 之前先 `taskkill` 掉残留 Electron。

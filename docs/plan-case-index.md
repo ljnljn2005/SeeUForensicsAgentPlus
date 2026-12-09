@@ -3299,3 +3299,9 @@ REPORT {"ok":true,"clicked":true,"hasSteps":true,"hasStep1":true,"hasStep3":true
 - 插件新增 `GET /export/duplicates.csv?db=&limit=&budgetMs=`（复用 `findCrossSourceDuplicates`，响应头带 `x-seeu-rows/x-seeu-conflicts/x-seeu-partial`）。
 - 面板 `DuplicatesDialog` 新增【导出清单 CSV】：拉取该路由 → `saveCsvText(exportBase('重复冲突清单', db) + '.csv')`，成功后显示「已导出 N 组（重复 X · 冲突 Y）到 <路径>」；**坑：`fetch().text()` 会吞掉 BOM，客户端必须补 `﻿`**，否则 Excel 打开中文乱码（与记录/表/检索导出同一坑）。
 - 测试：`tests/dedup.test.mjs` 7 例（新增 duplicatesCsv 表头/类型/差异字段/行数）；m2 新增 `dupCsvOk`（点按钮等「已导出 N 组」）纳入 `m2ok`；dev 实测导出的文件 515 B、BOM=true、两行数据（一冲突一冲突）。
+
+### 20.201 v0.3.53 打包（冲突标记 + 清单 CSV）
+
+- 产物：NSIS `320,070,768 B`（blockmap 332,238）、portable `270,626,913 B`、asar `566,646,354 B`（32,981 entries）、目录 `1,262,859,250 B`；目录版 `release/win-unpacked-0353/`。
+- asar 198 项全 true（新增 `dupCsvRoute/dupCsvUi/dedupConflict/dupCsvHelper`）；launch 38,088 / 51,049 ms；打包态 m2 `m2ok:true`（dupCount 2 / dupConflictOk / dupCsvOk）；settings-check `ok:true`。
+- 说明：m2 的 `activityEmptyHint`、`drilledApps` 为演示库既有环境项（非本轮功能），不影响 `m2ok`。
