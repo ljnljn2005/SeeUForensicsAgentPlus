@@ -3334,3 +3334,12 @@ REPORT {"ok":true,"clicked":true,"hasSteps":true,"hasStep1":true,"hasStep3":true
 - `tools/ges-index/dedup.mjs`：新增 `normalizeMatchText`（NFKC、去零宽、中文标点→ASCII、折叠空白、小写）与 `normalizeCompactText`（再去全部空白）；`sameText` 用于 app/account/category，正文与 `sharesEventBody` 用 `sameBody`（紧凑口径），只有真实内容差异才判冲突。
 - 测试：`tests/dedup.test.mjs` 9→13 例（归一化 5 类格式差异、真实差异仍报冲突、空白差异不影响事件判定）；`npm test` **286/286**、overlay OK。
 - 遗留：候选配对仍按原始前缀（`substr(text,1,40)`）等值查询，若两来源在前 40 字内就有空格/全角差异仍可能漏配；后续可给 record 存归一化前缀列（`text_norm_prefix`）做索引。
+
+### 20.206 第 178 轮：跨来源配对改用归一化前缀列 text_norm
+
+- 新增 `tools/ges-index/text-norm.mjs`：`NORM_PREFIX=40`、`normalizeMatchText`（NFKC/去零宽/中文标点折 ASCII/折叠空白/小写）、`normalizeCompactText`（再去全部空白）、`normPrefix`、`hasTextNorm(db)`、`ensureTextNorm(db,{batch=20000,log})`。
+- `parse.mjs` DDL：`record.text_norm` 列 + `idx_record_norm`；`build.mjs`（火眼）与 `meiya-index/import.mjs` 写入 `normPrefix(text)`。
+- `dedup.mjs`：`hasTextNorm` 决定匹配列（`r.text_norm` / `substr(r.text,1,40)` 回退），结果新增 `normPrefix` 标记；归一化函数移到 text-norm 并 re-export（保持对外 API）。
+- `ensureTextNorm` 兼容最小表：按 `pragma table_info` 决定索引列（有 app/ts 用三元组，否则只索引 text_norm）。
+- 测试：dedup 13 → **15 例**，`npm test` **288/288**、overlay OK、build OK；dev m2（旧 demo 库走回退路径）`m2ok:true`、`dupCount:"2"`、`chainFusionOk:true`。
+- 遗留：① 旧库尚未暴露升级入口（面板按钮/`POST /dedup/ensure-text-norm`），842k 记录回填约需数十秒；② 美亚导入器 tests 需补「写入 text_norm」断言；③ 0.3.55 待打包回归。

@@ -2,6 +2,14 @@
 
 SeeUForensicsAgentPlus 的版本更新记录（新 → 旧）。每个版本的产物大小、验证结果与已知限制另见 `docs/packaging.md` 与对应的 GitHub Release。
 
+## 未发布
+
+### 跨来源配对改用归一化前缀列（text_norm）
+
+- `record` 新增 `text_norm`（归一化 + 去空白后的前 40 字）与 `idx_record_norm(app, ts, text_norm)`；建库（火眼）与美亚导入都写入该列，跨来源配对用它等值命中 —— 两来源在前 40 字里只差空格/全角标点/大小写也能配上（旧库自动退回 `substr(text,1,40)`）。
+- `tools/ges-index/text-norm.mjs` 抽出归一化工具，并提供 `ensureTextNorm(db)`（补列 + 建索引 + 分批事务回填，旧库可原地升级）。
+- 测试 288/288（dedup 新增「只差格式也能配到」「ensureTextNorm 回填」两例）；dev m2 `m2ok:true`、`dupCount:"2"`、`chainFusionOk:true`。
+
 ## v0.3.54
 
 ### 链路体检覆盖跨来源融合 + 配对精度
