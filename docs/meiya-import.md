@@ -155,3 +155,22 @@ SEEU_DEV_MULTI=1 SEEU_NO_KILL=1 SEEU_UI_EXE="D:/.../release/win-unpacked/SeeUFor
 | `POST /meiya/import` | `importMeiyaCase`（`{caseDir, db, append}`），写活动记录并刷新会话概览 |
 
 打包态回归：`m2-ui-check` 新增 `meiyaDialog`/`meiyaScanOk` 断言（打开对话框 → 填 `E:/forensics` → 扫描 → 必须出现真实案号），packaged 版验证通过。
+
+## 跨来源重复检测（v0.3.52 起）
+
+火眼与美亚解析同一份检材时，同一个事件（同时间 + 同应用 + 同正文）可能在**同一个** `case-index.db` 里出现两次。新模块 `tools/ges-index/dedup.mjs` 做只读配对：
+
+- 以记录数**最少**的来源为驱动方（典型是美亚），按 `(app, ts, text)` 到其它来源里探测；
+- 返回分组：`key{app,ts,snip}` + 各来源 `{type,label,count,members[{id,eid}]}`；
+- **有预算**：`budgetMs`（默认 8000）内做不完返回 `partial:true` 与 `scanned`，调用方可调大；
+- 单来源库直接说明「没有跨来源重复可比」。
+
+接口与工具：
+
+| 入口 | 用法 |
+|---|---|
+| 插件路由 | `GET /seeu-index/duplicates?db=…&limit=20&budgetMs=8000`（也可传 `caseNumber`） |
+| MCP 工具 | `mcp__seeu__index_duplicates { caseNumber?, db?, limit?, budgetMs? }` |
+| 技能提示 | `seeu-chain-check` 的工具表已加入该工具（「两份报告重叠多少」先问它） |
+
+实测：4 万条火眼 + 14 条美亚的混合演示库 → 驱动方美亚、扫描 14 行、**219~534 ms**；注入 1 条与火眼完全相同的记录后立即报「发现 1 组跨来源重复」（火眼·手机全量 1 + 美亚 1）。

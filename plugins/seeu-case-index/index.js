@@ -17,6 +17,7 @@ import { forgetExtraDir, readExtraDirs, rememberExtraDir } from '../../tools/ges
 import { activityFile, clearActivity, formatActivitySummary, readActivity, recordActivity, removeActivity, summarizeActivity } from '../../tools/ges-index/activity.mjs';
 import { runChainCheck } from '../../tools/chain-check-run.mjs';
 import { saveScanBudget, scanBudgetMs, scanBudgetView } from '../../tools/index-scan-budget.mjs';
+import { findCrossSourceDuplicates } from '../../tools/ges-index/dedup.mjs';
 import { listExports, removeExport } from '../../tools/export-dir.mjs';
 
 function pathBase(value) {
@@ -537,6 +538,11 @@ async function handle(req, res) {
         const opts = { q: url.searchParams.get('q'), limit: url.searchParams.get('limit'), offset: url.searchParams.get('offset'), scanBudgetMs: scanBudgetMs() };
         for (const k of ['eid', 'app', 'account', 'category', 'from', 'to', 'scanFromId']) if (url.searchParams.get(k)) opts[k] = url.searchParams.get(k);
         return send(res, 200, search(db, opts));
+      }
+      if (path === '/duplicates') {
+        const limit = Math.min(200, Math.max(1, Number(url.searchParams.get('limit')) || 20));
+        const budgetMs = Math.min(60000, Math.max(500, Number(url.searchParams.get('budgetMs')) || 8000));
+        return send(res, 200, findCrossSourceDuplicates(db, { limit, budgetMs }));
       }
       if (path === '/export/search.csv') {
         const max = Math.min(50000, Math.max(1, Number(url.searchParams.get('max')) || 20000));

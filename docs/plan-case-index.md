@@ -3261,3 +3261,17 @@ REPORT {"ok":true,"clicked":true,"hasSteps":true,"hasStep1":true,"hasStep3":true
 - **坑 1：`release/win-unpacked` 被占用**——搬运产物时 `rm -rf`/`mv` 报 `Device or resource busy`、`Permission denied`（旧 0.3.50 的 `app.asar` 被运行中进程映射）。绕行：新目录改放 `release/win-unpacked-0351/`，所有打包态脚本用 `SEEU_UI_EXE` 显式指定；等旧进程退出后可再合并目录。
 - **坑 2：m2「最近活动」预置依赖绝对 `SEEU_DSH_HOME`**——`m2-ui-check.mjs` 只在 `SEEU_DSH_HOME` 为绝对路径时预置「今天/昨天各 1 条」活动；相对路径会被 dsh 子进程按自己的 cwd 解析，导致卡片空、`activityOpenNoteOk` 抛错。打包态 e2e 一律传绝对路径。
 - **坑 3：美亚入口的 m2 断言**——`ev()` 模板里的内联正则转义会被生成脚本的 Python 补丁吃掉；改成取 `bodyText()` 后在 Node 侧用普通正则断言（`/20261015141300O/` 或 `/找到 [1-9][0-9]* 个案件/`）。
+
+### 20.197 跨来源重复检测（第 171 轮）
+
+- 新模块 `tools/ges-index/dedup.mjs`：`sourceRecordCounts(db)`（按 `evidence.type` 统计记录数）+ `findCrossSourceDuplicates(db,{limit,budgetMs,snip,maxDriverRows})`。
+  - 驱动方 = 记录数最少的来源（自动跳过没有 `ts`/正文的来源）；对每条驱动记录按 `(app, ts, text)` 在其它来源做索引探测（`idx_record_app` 起手）；
+  - 返回 `{ok, partial, elapsedMs, budgetMs, scanned, driver, sources, groups[], note}`，每组 `key{app,ts,snip}` + `sources[{type,label,count,members[{id,eid}]}]` + `count`；
+  - 预算保护：每批 200 行检查一次时钟，超时返回 `partial:true`（不静默截断）；单来源/空库给出人类可读 `note`。
+  - 来源名复用 `query.mjs` 的 `sourceLabel()`（`pf` 显示「火眼·手机全量」）。
+- 插件新增 `GET /duplicates`（`db`/`caseNumber` + `limit` ≤200 + `budgetMs` ≤60000）。
+- MCP 新增第 11 个只读工具 `index_duplicates`（schema：caseNumber/db/limit/budgetMs），返回「来源记录 → 驱动方 → 扫描行数（预算用尽提示）→ N 组重复 + 每组的来源构成」。
+- 技能 `seeu-chain-check/SKILL.md` 工具表加入 `mcp__seeu__index_duplicates`。
+- 验证：`tests/dedup.test.mjs` 4 例（来源统计、同时间+应用+正文配对、limit/单来源说明、极小预算不炸）→ `npm test` **273/273**、overlay OK。
+  - 演示库（4 万条火眼 + 14 条美亚）`findCrossSourceDuplicates`：驱动 `meiya`、scanned 14、**534 ms**、0 组；注入 1 条与火眼完全相同的记录后 **219 ms** 报 1 组（火眼·手机全量 + 美亚各 1 条）。
+- 坑：① 最初 `MIN_TEXT=8` 把常见的 6 字中文短消息全过滤掉，导致驱动方探空 → 改 4；② `group.count` 忘了累加（输出恒 0）→ 由 sources 求和；③ MCP 工具数测试从 10 改 11 且顺序按实际定义（`chain_check` 之后）。
