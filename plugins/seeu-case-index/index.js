@@ -91,7 +91,7 @@ function syncOneCase(dbPath) {
   }
 }
 
-const SOURCE_LABELS = { ges: '火眼建库', myos: 'MYOS 导入', external: '外部目录' };
+const SOURCE_LABELS = { ges: '火眼建库', meiya: '美亚导入', myos: 'MYOS 导入', external: '外部目录' };
 
 function defaultDirs() {
   const env = process.env['SEEU_INDEX_SEARCH_DIRS'] ?? '';
@@ -855,6 +855,7 @@ function briefText(indexes, mounts = []) {
     let evs = [];
     let totals = null;
     let timeRange = null;
+    let sources = [];
     try {
       const db = openIndex(ix.dbPath);
       try {
@@ -862,6 +863,7 @@ function briefText(indexes, mounts = []) {
         totals = rootView?.totals ?? null;
         timeRange = rootView?.timeRange ?? null;
         evs = evidences(db);
+        sources = statsOf(db).sources ?? [];
       } finally {
         db.close();
       }
@@ -871,6 +873,9 @@ function briefText(indexes, mounts = []) {
     lines.push('### ' + (ix.caseName || ix.caseDir || ix.dbPath), '');
     lines.push('- 索引库：' + ix.dbPath);
     lines.push('- 规模：检材 ' + evs.length + ' 个' + (totals ? ' · 记录 ' + totals.records + ' 条 · 实体 ' + totals.entities + ' 个' : ''));
+    if (sources.length) {
+      lines.push('- 来源分布：' + sources.map((s) => (s.label ?? SOURCE_LABELS[s.type] ?? s.type) + ' ' + s.records + ' 条（检材 ' + s.evidences + ' 个）').join(' · '));
+    }
     const summary = indexSummary(ix);
     lines.push('- ' + summary.text);
     if (summary.warn) lines.push('⚠ ' + summary.warn);

@@ -4,7 +4,11 @@ SeeUForensicsAgentPlus 的版本更新记录（新 → 旧）。每个版本的�
 
 ## 未发布
 
-（暂无）
+### 案件概览显示来源分布
+
+- AGENTS.md 的「本机案件索引概览」新增一行 `- 来源分布：火眼·手机全量 40001 条（检材 1 个） · 美亚 16 条（检材 1 个）`，模型不用再自己猜索引里有哪些来源的数据。
+- 来源名称直接取 `/stats.sources` 的 label（火眼·手机全量 / 火眼·手机备份 / 火眼·镜像 / 美亚 / MYOS / 外部），缺失时再回退到 `evidence.type`。
+- e2e：m2 读取 `$SEEU_DSH_HOME/AGENTS.md` 断言该行同时含「火眼」「美亚」；实体融合断言加轮询 + API 兜底（`/entities/fusion` 的 `totals.fused`）。
 
 ## v0.3.58
 

@@ -3407,3 +3407,10 @@ REPORT {"ok":true,"clicked":true,"hasSteps":true,"hasStep1":true,"hasStep3":true
 - 打包前含第 185 轮的来源筛选（记录视图下拉、`/records`、CSV 导出、MCP `index_search` 的 `source`）与导入吞吐基准文档；asar 自检新增 3 项全绿。
 - 产物与回归见 `docs/packaging.md`「v0.3.58 回归验证」；打包态 m2 的来源筛选断言用「UI 计数或 API total」兜底（`recordsSourceApiTotal:16`）。
 - 坑：electron-builder 结束前 `release-0358/win-unpacked` 仍被占用，搬目录要在进程退出后；旧的 `release/win-unpacked`、`win-unpacked-0354/0357` 因句柄未释放暂留。
+
+### 20.218 案件概览来源分布 + 融合断言兜底
+
+- `plugins/seeu-case-index/index.js` 的 `briefText()`：读 `statsOf(db).sources`，在「规模」行后加 `- 来源分布：<label> N 条（检材 K 个） · …`，label 优先用 sources 行的 `label`（来自 `tools/ges-index/query.mjs` 的 `SOURCE_LABELS`：pf→火眼·手机全量、backup→火眼·手机备份、image→火眼·镜像、meiya→美亚…），没有再回退 `source` 表。
+- 坑：`index.js` 自己的 `SOURCE_LABELS` 只有 ges/meiya/myos/external，早期版本用它渲染导致 `pf` 这类火眼类型直接漏到简报里（显示成 `pf 40001 条`），必须用统计行自带的 label。
+- e2e：m2 新增 `briefSources`（读 `$SEEU_DSH_HOME/AGENTS.md` 的「- 来源分布：」行）与 `briefSourcesOk`（同时含「火眼」「美亚」）；`entityFusionOk` 改为「最多 15 次轮询 + `/entities/fusion?limit=1` 的 `totals.fused` API 兜底」，消除弹窗内标签页渲染慢导致的假失败。
+- 实测 dev m2：`m2ok:true`、`briefSources:"火眼·手机全量 40001 条（检材 1 个） · 美亚 16 条（检材 1 个）"`、`entityFusionOk:true`、`errors:[]`。
