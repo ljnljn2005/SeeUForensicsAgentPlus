@@ -7,7 +7,7 @@ import { buildIndex, IndexBuildError } from '../../tools/ges-index/build.mjs';
 import { describeBuildProgress, findRunningBuild } from '../../tools/ges-index/progress.mjs';
 import { indexSummary } from '../../tools/ges-index/index-meta.mjs';
 import { openIndex, findIndexes, tree, search, cite, statsOf, verify, typedTables, table, entity, timeline, records, evidences, facets } from '../../tools/ges-index/query.mjs';
-import { entitiesCsv, genericCsv, recordsCsv, searchCsv } from '../../tools/ges-index/csv.mjs';
+import { duplicatesCsv, entitiesCsv, genericCsv, recordsCsv, searchCsv } from '../../tools/ges-index/csv.mjs';
 import { attachMounts, loadEvidenceMounts } from '../../tools/ges-index/mounts.mjs';
 import { crossDbPath, findEntity, findImage, listCases, openCross, crossStats, syncAll, syncCase, topShared } from '../../tools/ges-index/cross.mjs';
 import { myosCases, myosImport, myosImportBatch, myosMaterials, myosResultDbs, myosTableCounts, myosTables } from './myos.mjs';
@@ -638,6 +638,25 @@ async function handle(req, res) {
           'x-seeu-rows': String(out.length),
           'x-seeu-total': String(total ?? out.length),
           'x-seeu-truncated': truncated ? '1' : '0',
+        });
+        res.end(body);
+        return true;
+      }
+      if (path === '/export/duplicates.csv') {
+        const options = {
+          limit: Math.min(200, Math.max(1, Number(url.searchParams.get('limit')) || 20)),
+          budgetMs: Math.min(60000, Math.max(500, Number(url.searchParams.get('budgetMs')) || 8000)),
+        };
+        const report = findCrossSourceDuplicates(db, options);
+        const body = duplicatesCsv(report);
+        res.writeHead(200, {
+          'content-type': 'text/csv; charset=utf-8',
+          'content-disposition': `attachment; filename="duplicates-export-${Date.now()}.csv"`,
+          'cache-control': 'no-store',
+          'access-control-allow-origin': '*',
+          'x-seeu-rows': String((report.groups ?? []).length),
+          'x-seeu-conflicts': String(report.conflicts ?? 0),
+          'x-seeu-partial': report.partial ? '1' : '0',
         });
         res.end(body);
         return true;

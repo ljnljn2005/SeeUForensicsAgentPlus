@@ -1550,6 +1550,22 @@ window.__ModuleLoader__.load({
       const [data, setData] = useState(null);
       const [loading, setLoading] = useState(true);
       const [error, setError] = useState('');
+      const [note, setNote] = useState('');
+      const [exporting, setExporting] = useState(false);
+      const exportCsv = async () => {
+        setExporting(true); setNote('');
+        try {
+          const qs = new URLSearchParams({ db, limit: '20', budgetMs: '8000' });
+          const r = await fetch('/seeu-index/export/duplicates.csv?' + qs.toString());
+          if (!r.ok) throw new Error('HTTP ' + r.status);
+          const text = await r.text();
+          const saved = await saveCsvText(exportBase('重复冲突清单', db) + '.csv', text.startsWith('﻿') ? text : '﻿' + text);
+          setNote(saved?.ok
+            ? `已导出 ${(data?.groups ?? []).length} 组（重复 ${data?.duplicates ?? 0} · 冲突 ${data?.conflicts ?? 0}）到 ${saved.path ?? saved.name ?? ''}`
+            : (saved?.error ?? '导出失败'));
+        } catch (e) { setNote(String(e.message ?? e)); }
+        finally { setExporting(false); }
+      };
       const run = async (budgetMs) => {
         setLoading(true); setError('');
         try {
@@ -1597,7 +1613,9 @@ window.__ModuleLoader__.load({
                         ? [h('div', { 'data-dup-diff': String((g.differences ?? []).length), style: { ...S.muted, fontSize: 11, color: C_WARN } },
                             '字段不一致：' + (g.differences ?? []).map((d) => d.field).join('、'))]
                         : [])))),
+          note ? h('div', { 'data-dup-export-note': '1', style: { ...S.muted, fontSize: 11 } }, note) : null,
           h('div', { style: S.row },
+            actionButton(exporting ? '导出中…' : '导出清单 CSV', () => void exportCsv(), { disabled: exporting || loading || (data?.groups ?? []).length === 0 }),
             actionButton(loading ? '扫描中…' : '重新扫描（8 秒预算）', () => run(8000), { disabled: loading }),
             actionButton('加大预算到 20 秒', () => run(20000), { disabled: loading }),
             h('span', { style: S.muted }, '大库上扫描会变慢；先小预算看总体，需要更全再加大。')),

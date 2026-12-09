@@ -3292,3 +3292,10 @@ REPORT {"ok":true,"clicked":true,"hasSteps":true,"hasStep1":true,"hasStep3":true
 - MCP `index_duplicates`：输出带 `[重复]/[冲突]` 前缀与「（text/account 不一致）」后缀，汇总行「发现 N 组（重复 X · 冲突 Y）」。
 - 演示库：`scripts/make-demo-index.mjs` 注入一对「前缀 40 字相同、尾部与账号不同」的冲突记录；m2 断言 `dupCount:2`、`dupConflictOk`（页面含「冲突」与「字段不一致」）。
 - 测试：`tests/dedup.test.mjs` 6 例（新增前缀冲突、账号冲突两例；fixture 支持 account/category）。坑：测试里的前缀字符串必须**正好 ≥40 字**且共享前 40 字，否则 `substr(text,1,40)` 直接不匹配；m2 等待正则原来写死「组跨来源重复」，note 文案改后需放宽为「发现 N 组」。
+
+### 20.200 跨来源清单导出 CSV（v0.3.53 开发）
+
+- `tools/ges-index/csv.mjs` 新增 `duplicatesCsv(report)`：列 `类型/时间/应用/摘要/来源数/条数/差异字段/来源构成`，冲突组「类型=冲突」且差异字段如 `account/category/text`，来源构成如「美亚(1) + 火眼·手机全量(5)」。
+- 插件新增 `GET /export/duplicates.csv?db=&limit=&budgetMs=`（复用 `findCrossSourceDuplicates`，响应头带 `x-seeu-rows/x-seeu-conflicts/x-seeu-partial`）。
+- 面板 `DuplicatesDialog` 新增【导出清单 CSV】：拉取该路由 → `saveCsvText(exportBase('重复冲突清单', db) + '.csv')`，成功后显示「已导出 N 组（重复 X · 冲突 Y）到 <路径>」；**坑：`fetch().text()` 会吞掉 BOM，客户端必须补 `﻿`**，否则 Excel 打开中文乱码（与记录/表/检索导出同一坑）。
+- 测试：`tests/dedup.test.mjs` 7 例（新增 duplicatesCsv 表头/类型/差异字段/行数）；m2 新增 `dupCsvOk`（点按钮等「已导出 N 组」）纳入 `m2ok`；dev 实测导出的文件 515 B、BOM=true、两行数据（一冲突一冲突）。

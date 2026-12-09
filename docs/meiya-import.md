@@ -183,3 +183,5 @@ SEEU_DEV_MULTI=1 SEEU_NO_KILL=1 SEEU_UI_EXE="D:/.../release/win-unpacked/SeeUFor
 - **冲突**：前缀一致但正文尾部/账号/类别不一致——同一事件两份报告对不上，需要人工复核（面板显示「字段不一致：text」这类提示）。
 
 返回里带 `duplicates` / `conflicts` 计数；`includeConflicts:false`（仅模块参数）可只看纯重复。扫描有预算（默认 8 秒，面板可加大到 20 秒），大库上会返回 `partial`。
+
+清单可导出：面板「跨来源重复…」底部【导出清单 CSV】会生成 UTF-8 BOM 的 CSV（列：类型/时间/应用/摘要/来源数/条数/差异字段/来源构成），可直接交给研判报告或 Excel；同一份清单也可用 `GET /export/duplicates.csv?db=<库路径>` 取。
