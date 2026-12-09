@@ -3401,3 +3401,9 @@ REPORT {"ok":true,"clicked":true,"hasSteps":true,"hasStep1":true,"hasStep3":true
 - 面板 `RecordsView`：新增来源 `<select data-records-source>`（选项来自 `/stats.sources`，标签显示「美亚（16）」），清空/重置一并处理；导出 CSV 自动带当前 `source`。
 - 测试：`tests/records-source.test.mjs` 2 例（来源过滤、与 eid/app/关键词叠加）→ `npm test` 298/298。
 - e2e：m2 增加 `recordsSourcePick`（UI 选中）+ `recordsSourceApiTotal`（同条件 API 复核 `total=16`），`recordsSourceFilterOk` 取两者之一；**坑**：m2 里同一屏有多个「查询」按钮（检索/记录两个视图都渲染），必须按「距离当前 select 的纵向距离」挑最近的那个，否则点到检索视图的按钮，记录数一直是 0。
+
+### 20.217 v0.3.58 打包（来源筛选）
+
+- 打包前含第 185 轮的来源筛选（记录视图下拉、`/records`、CSV 导出、MCP `index_search` 的 `source`）与导入吞吐基准文档；asar 自检新增 3 项全绿。
+- 产物与回归见 `docs/packaging.md`「v0.3.58 回归验证」；打包态 m2 的来源筛选断言用「UI 计数或 API total」兜底（`recordsSourceApiTotal:16`）。
+- 坑：electron-builder 结束前 `release-0358/win-unpacked` 仍被占用，搬目录要在进程退出后；旧的 `release/win-unpacked`、`win-unpacked-0354/0357` 因句柄未释放暂留。

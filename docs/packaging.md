@@ -1445,3 +1445,11 @@ asar 自检（`.probe/asar-026-check.mjs`：`@electron/asar.listPackage` 条目�
 - **启动**：目录版 `verify-launch --port 9621` → `ok:true / elapsedMs:22212`；便携版 `--port 9622 --timeout 240000` → `ok:true / elapsedMs:44449`（首启受 AV 扫描影响偏慢，属正常）。
 - **打包态 e2e**：`m2-ui-check`（demo 案 + 注入 1 个跨来源实体、1 张同键表）→ `m2ok:true`、`dupTablesOk:true`（共 1 组 · 重复 1）、`entityFusionOk:true`（共 1 个）、`dupCount:"2"`、`errors:[]`；`settings-check --exe` → `ok:true`、`envItemCount:8`、`toolsRows:3`、`errors:[]`。
 - **坑**：`release/win-unpacked-0354` 的 `app.asar` 仍被系统句柄占用（`Device or resource busy`），本轮未强删；新构建放在 `release/win-unpacked-0357`，重启后统一清理 `release/win-unpacked*` 旧目录即可。
+
+### v0.3.58 回归验证（第 186 轮：来源筛选进包）
+
+- **产物**：asar `564,487,863 B`（32,993 entries）；NSIS `320,281,690 B`（blockmap `332,206 B`）；便携版 `270,721,936 B`；`release/win-unpacked-0358` 合计 `1,265,508,352 B`。
+- **asar 自检**：`ALL-CHECKS-PASS`（新增 `recordsSourceUi` / `recordsSourceRoute` / `mcpSourceParam`），version `0.3.58`、entries `32,993`。
+- **启动**：目录版 `--port 9641` → `ok:true / elapsedMs:22328`；便携版 `--port 9642` → `ok:true / elapsedMs:44595`。
+- **打包态 e2e**：`m2-ui-check` → `m2ok:true`、`recordsSourceFilterOk:true`（UI 或 API 复核，`recordsSourceApiTotal:16`）、`dupTablesOk:true`、`entityFusionOk:true`、`errors:[]`；`settings-check --exe` → `ok:true`、`envItemCount:8`、`toolsRows:3`。
+- **坑**：打包脚本必须等 electron-builder 完全退出后再搬 `win-unpacked`（否则 `rename`/`rm` 报 `Device or resource busy`）；可执行产物可先搬 `release/`，目录版保留为 `release/win-unpacked-0358`。
