@@ -1375,3 +1375,14 @@ asar 自检（`.probe/asar-026-check.mjs`：`@electron/asar.listPackage` 条目�
   → 识别 3 个美亚案件（含 `20261015141300O` 的 `美亚校赛.ddb`）。
 - 单测：`npm test` **267/267**（新增 `tests/meiya-import.test.mjs` 9 例、`tests/index-sources.test.mjs` 2 例）、`check:overlay` OK、build OK。
 - 限制：本机已无火眼索引库（清理时删掉），打包态 `m2-ui-check` 本轮未跑；面板「来源」KPI 由单测与 asar 检查覆盖，下一轮造演示索引补 UI 回归。
+
+### v0.3.51 回归验证（第 170 轮：面板美亚入口 + 增量导入）
+
+- 打包：`npx electron-builder --win --x64 -c.directories.output=release-0351`（exit 0，约 14 分钟，无证书跳过签名）。
+- 产物：NSIS `320,126,238 B`（blockmap `333,481 B`）、portable `270,649,187 B`、`app.asar` `566,745,269 B`（33,002 entries）、目录版总计 `1,262,955,670 B`。
+- ⚠️ `release/win-unpacked`（0.3.50 旧目录）里的 `app.asar` 被运行中的进程占用（`Device or resource busy`，连目录改名都 `Permission denied`），因此 0.3.51 的目录版放在 **`release/win-unpacked-0351/`**；打包态脚本用 `SEEU_UI_EXE` 指向该路径即可。
+- asar 自检 `.probe/asar-0351-check.mjs`：`entries 33002`、`missing []`、**190 项检查全 true**（新增 `meiyaIncremental`/`meiyaRoutes`/`meiyaUi`/`version0351`）。
+- 启动：目录版 `verify-launch --port 9611` → `ok:true, elapsedMs:6460`；portable `--port 9612` → `ok:true, elapsedMs:48702`。
+- 打包态 m2（`SEEU_CASE_DIR=E:/forensics/seeu-demo`，4 万条火眼 + 14 条美亚混合库，`SEEU_DSH_HOME`/`SEEU_USER_DATA` 用**绝对路径**）→ **`m2ok:true`**：`kpiSources`、`meiyaDialog`、`meiyaScanOk`、`entityTotal:120004`、`continueScanResumeHint`、`idxChainDeepOk`、`searchLongOk`、`recordsFilterOk` 全 true。
+- 打包态 `settings-check --exe …/win-unpacked-0351/SeeUForensicsAgentPlus.exe` → `ok:true`（体检 8 项、`toolsRows:3`、`errors:[]`）。
+- 坑：见 plan §20.196（`win-unpacked` 被占用时的绕行、m2 活动历史预置要求绝对 `SEEU_DSH_HOME`）。

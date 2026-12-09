@@ -3252,3 +3252,12 @@ REPORT {"ok":true,"clicked":true,"hasSteps":true,"hasStep1":true,"hasStep3":true
 - `scripts/e2e/m2-ui-check.mjs` 新增断言：`meiyaButton`（按钮可点）、`meiyaDialog`（标题/按钮文案）、`meiyaDirTyped`（填 `E:/forensics`）、`meiyaScanClick`、`meiyaScanOk`（扫描后页面出现真实案号 `20261015141300O` 或「找到 N 个案件」），已纳入 `m2ok`。
 - 验证：dev m2（4 万条混合演示库）→ **`m2ok:true`**、`meiyaDialog:true`、`meiyaScanOk:true`；路由手工实测：`/meiya/scan` 返回 3 案、`/meiya/preview` 返回 `nonEmpty/totalRows`、`/meiya/import` 首次导入成功、二次 `skipped:true`。
 - 坑：① 插件里没有 `logShell`（只有 `pathBase` 等），回调改成空实现；② m2 里 `ev()` 内联正则转义易被 Python 补丁吃掉，断言改在 `bodyText()` 上做普通正则匹配。
+
+### 20.196 v0.3.51 打包回归（第 170 轮）
+
+- 版本 0.3.51：`npm test` 268/268、`check:overlay` OK、`node scripts/build.mjs` OK。
+- 产物：NSIS `320,126,238 B`（blockmap `333,481`）、portable `270,649,187 B`、asar `566,745,269 B`（33,002 entries）、目录版 `1,262,955,670 B`；启动目录版 6,460 ms、portable 48,702 ms。
+- 打包态回归：m2（4 万条混合库）`m2ok:true`、settings `ok:true`（8 项体检）、asar 190 项全 true。
+- **坑 1：`release/win-unpacked` 被占用**——搬运产物时 `rm -rf`/`mv` 报 `Device or resource busy`、`Permission denied`（旧 0.3.50 的 `app.asar` 被运行中进程映射）。绕行：新目录改放 `release/win-unpacked-0351/`，所有打包态脚本用 `SEEU_UI_EXE` 显式指定；等旧进程退出后可再合并目录。
+- **坑 2：m2「最近活动」预置依赖绝对 `SEEU_DSH_HOME`**——`m2-ui-check.mjs` 只在 `SEEU_DSH_HOME` 为绝对路径时预置「今天/昨天各 1 条」活动；相对路径会被 dsh 子进程按自己的 cwd 解析，导致卡片空、`activityOpenNoteOk` 抛错。打包态 e2e 一律传绝对路径。
+- **坑 3：美亚入口的 m2 断言**——`ev()` 模板里的内联正则转义会被生成脚本的 Python 补丁吃掉；改成取 `bodyText()` 后在 Node 侧用普通正则断言（`/20261015141300O/` 或 `/找到 [1-9][0-9]* 个案件/`）。
