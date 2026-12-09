@@ -2623,6 +2623,10 @@ window.__ModuleLoader__.load({
                                 ? ' · ' + chain.result.report.index.counts.records + ' 条记录 / ' + chain.result.report.index.counts.entities + ' 个实体'
                                 : '',
                               chain.result.report.query ? ' · 检索「' + chain.result.report.query.q + '」' + (chain.result.report.query.total ?? 0) + ' 命中' : '',
+                              chain.result.report.fusion && chain.result.report.fusion.ok
+                                ? h('div', { 'data-chain-fusion': '1', style: { ...S.muted, fontSize: 11 } },
+                                    '融合：来源 ' + (chain.result.report.fusion.sources ?? 0) + ' 种 · 重复 ' + (chain.result.report.fusion.duplicates ?? 0) + ' 组 · 冲突 ' + (chain.result.report.fusion.conflicts ?? 0) + ' 组' + (chain.result.report.fusion.partial ? '（未扫完）' : ''))
+                                : null,
                               chain.result.report.mounts ? ' · 火眼挂载 ' + (chain.result.report.mounts.items || []).filter((i) => i.readable).length + '/' + (chain.result.report.mounts.items || []).length + ' 可读' : '')
                           : null,
                         chain.result && chain.result.report

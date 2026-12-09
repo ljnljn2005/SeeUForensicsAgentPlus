@@ -185,3 +185,8 @@ SEEU_DEV_MULTI=1 SEEU_NO_KILL=1 SEEU_UI_EXE="D:/.../release/win-unpacked/SeeUFor
 返回里带 `duplicates` / `conflicts` 计数；`includeConflicts:false`（仅模块参数）可只看纯重复。扫描有预算（默认 8 秒，面板可加大到 20 秒），大库上会返回 `partial`。
 
 清单可导出：面板「跨来源重复…」底部【导出清单 CSV】会生成 UTF-8 BOM 的 CSV（列：类型/时间/应用/摘要/来源数/条数/差异字段/来源构成），可直接交给研判报告或 Excel；同一份清单也可用 `GET /export/duplicates.csv?db=<库路径>` 取。
+
+### 配对精度与链路体检
+
+- 跨来源配对在「前缀 40 字」之后还做一次正文相似度判定（Dice 系数 ≥ 0.8 或短文本是长文本前缀），避免模板化消息（同一个开头、不同编号/链接）被误报成冲突；
+- 链路体检「跨来源融合」段会给出 `来源 N 种 · 重复 X 组 · 冲突 Y 组`，面板链路卡同样显示一行，打包态 m2 断言 `chainFusionOk`。

@@ -3305,3 +3305,11 @@ REPORT {"ok":true,"clicked":true,"hasSteps":true,"hasStep1":true,"hasStep3":true
 - 产物：NSIS `320,070,768 B`（blockmap 332,238）、portable `270,626,913 B`、asar `566,646,354 B`（32,981 entries）、目录 `1,262,859,250 B`；目录版 `release/win-unpacked-0353/`。
 - asar 198 项全 true（新增 `dupCsvRoute/dupCsvUi/dedupConflict/dupCsvHelper`）；launch 38,088 / 51,049 ms；打包态 m2 `m2ok:true`（dupCount 2 / dupConflictOk / dupCsvOk）；settings-check `ok:true`。
 - 说明：m2 的 `activityEmptyHint`、`drilledApps` 为演示库既有环境项（非本轮功能），不影响 `m2ok`。
+
+### 20.202 链路体检纳入跨来源融合 + 配对精度（v0.3.54 开发）
+
+- `tools/chain-check-run.mjs`：打开索引后调用 `findCrossSourceDuplicates(db,{limit:20,budgetMs:1500})`，写入 `report.fusion = {ok,sources,duplicates,conflicts,groups,partial,note}`（失败只记录 error，不影响链路结论）。
+- `tools/chain-check.mjs`：`formatChainReport()` 新增「## 5. 跨来源融合（火眼 / 美亚 / MYOS）」段（来源数 / 重复组 / 冲突组 / 是否扫完 / 冲突提示）；面板链路卡新增 `data-chain-fusion` 一行「融合：来源 2 种 · 重复 1 组 · 冲突 1 组」。
+- 配对精度：新增 `commonPrefixLength()` / `sharesEventBody()`——前缀命中后还要求 **Dice 系数 2*公共前缀/(两段长度和) ≥ 0.8**（或短文本是长文本前缀）才算同一事件。原因：模板化消息（「这笔投资款什么时候到账？账号…第 1 条 / 第 120 条」）共享前 40 字但内容完全不同，否则会误报冲突。演示库里原本"重复对"被误判成冲突（复制时丢了 account/category），已改为整行复制。
+- 测试：`tests/dedup.test.mjs` 9 例（新增 sharesEventBody 两例：模板消息不配对、近同文本配对；模板消息集成不误报）；`tests/chain-check.test.mjs` 5 例（新增融合段渲染断言）。
+- m2：`chainFusionOk`（面板融合行必须出现「来源 N 种」「冲突 N 组」）纳入 `m2ok`；dev 实测 `m2ok:true`、`chainFusionOk:true`、融合行「来源 2 种 · 重复 1 组 · 冲突 1 组」。
