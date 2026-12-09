@@ -20,6 +20,7 @@ import { runChainCheck } from '../../tools/chain-check-run.mjs';
 import { saveScanBudget, scanBudgetMs, scanBudgetView } from '../../tools/index-scan-budget.mjs';
 import { findCrossSourceDuplicates } from '../../tools/ges-index/dedup.mjs';
 import { findCrossSourceTableDuplicates } from '../../tools/ges-index/dedup-tables.mjs';
+import { findCrossSourceEntities } from '../../tools/ges-index/entity-fusion.mjs';
 import { ensureTextNorm, hasTextNorm } from '../../tools/ges-index/text-norm.mjs';
 import { listExports, removeExport } from '../../tools/export-dir.mjs';
 
@@ -586,6 +587,12 @@ async function handle(req, res) {
         const limit = Math.min(200, Math.max(1, Number(url.searchParams.get('limit')) || 30));
         const tolerance = Math.min(0.5, Math.max(0, Number(url.searchParams.get('tolerance')) || 0.02));
         return send(res, 200, findCrossSourceTableDuplicates(db, { limit, tolerance }));
+      }
+      if (path === '/entities/fusion') {
+        const limit = Math.min(200, Math.max(1, Number(url.searchParams.get('limit')) || 30));
+        const kind = url.searchParams.get('kind') ?? '';
+        const q = url.searchParams.get('q') ?? '';
+        return send(res, 200, findCrossSourceEntities(db, { limit, kind, q }));
       }
       if (path === '/export/search.csv') {
         const max = Math.min(50000, Math.max(1, Number(url.searchParams.get('max')) || 20000));

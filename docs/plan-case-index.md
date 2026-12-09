@@ -3374,3 +3374,10 @@ REPORT {"ok":true,"clicked":true,"hasSteps":true,"hasStep1":true,"hasStep3":true
 - 接入：`GET /duplicates/tables`（limit 默认 30、上限 200；tolerance 0–0.5）；MCP `index_duplicate_tables`（`tests/mcp-server-tools.test.mjs` 工具名数组同步）；面板 `DuplicatesDialog` 新增「表级重复」区（`data-dup-table` 行、`data-dup-tables-note`、空态提示），字段与记录级共用 dialog。
 - 测试 `tests/dedup-tables.test.mjs` 3 例；`npm test` 294/294；asar 自检 33 项、打包态 m2/settings 全绿（见 `docs/packaging.md` v0.3.56）。
 - 坑：① fixture 里同一 `eid` 下多条 artifact 不能共用 `virtual_path`（DDL 唯一约束），路径要带类别/记录数；② 面板渲染时若把 `useEffect` 里的 `data` 当渲染作用域变量会触发 `Cannot access 'data' before initialization`（TDZ），改成渲染函数内重算；③ 打包机 `release/win-unpacked` 句柄占用会让 `rm`/`rename` 都失败，新构建改名 `win-unpacked-0356` 验证即可。
+
+### 20.213 实体级跨来源融合 + 弹窗两个新分区
+
+- `tools/ges-index/entity-fusion.mjs` 的 `findCrossSourceEntities(db,{limit,kind,q})`：`entity` 按 `kind|value_norm` 聚合，同值出现 ≥2 个 `evidence.type` 即成融合组；返回 `{scannedEntities, groups:[{kind,value,total,sources:[{type,label,mentions,evidences}]}], totals:{fused,kinds}, note}`。
+- 接入：`GET /entities/fusion`；MCP `index_entities_fusion`（同时补上 v0.3.56 漏接的 `index_duplicate_tables` 定义与处理分支）；`DuplicatesDialog` 加「表级重复」「跨来源实体」两块（`data-dup-table` / `data-entity-fusion` / `data-*-empty`）。
+- e2e：`m2-ui-check` 新增 `dupTablesOk` / `entityFusionOk`（放在 dup 对话框轮询之后，用 `ev()` 取值）；demo 库注入 1 个跨来源实体 + 1 张同键同数 artifact，实测 `dupTablesOk:true（共 1 组 · 重复 1）`、`entityFusionOk:true（共 1 个）`、`m2ok:true`。
+- 坑：① **`.gitignore` 把 `/tools/`、`/tests/` 排除**（GitHub 仓库只留外壳+插件），所以本轮新模块/测试不会进 git，只能进 asar 与本地回归；② m2 的 CDP 求值助手叫 `ev()` 不是 `js()`，拦截异常后字段会静默 undefined；③ 断言若插在 `for...break` 轮询里会因 `break` 永远不执行，必须放在循环之后。

@@ -1554,6 +1554,8 @@ window.__ModuleLoader__.load({
       const [exporting, setExporting] = useState(false);
       const [normBusy, setNormBusy] = useState(false);
       const [normNote, setNormNote] = useState('');
+      const [tables, setTables] = useState(null);
+      const [fusion, setFusion] = useState(null);
       const upgradeNorm = async () => {
         setNormBusy(true); setNormNote('升级中…');
         try {
@@ -1597,6 +1599,14 @@ window.__ModuleLoader__.load({
         finally { setLoading(false); }
       };
       useEffect(() => { void run(8000); }, [db]);
+      useEffect(() => {
+        let alive = true;
+        (async () => {
+          try { const t = await api('/duplicates/tables', { db, limit: 20 }); if (alive) setTables(t); } catch { if (alive) setTables({ error: '加载失败' }); }
+          try { const f = await api('/entities/fusion', { db, limit: 20 }); if (alive) setFusion(f); } catch { if (alive) setFusion({ error: '加载失败' }); }
+        })();
+        return () => { alive = false; };
+      }, [db]);
       const groups = data?.groups ?? [];
       const srcText = (data?.sources ?? []).map((s) => `${s.label ?? s.type} ${s.records}`).join(' · ');
       const head = data
@@ -1635,6 +1645,32 @@ window.__ModuleLoader__.load({
                         ? [h('div', { 'data-dup-diff': String((g.differences ?? []).length), style: { ...S.muted, fontSize: 11, color: C_WARN } },
                             '字段不一致：' + (g.differences ?? []).map((d) => d.field).join('、'))]
                         : [])))),
+          h('div', { style: { ...S.card, padding: '8px 9px', gap: 4 } },
+            h('div', { style: { ...S.row, gap: 8 } },
+              h('span', { style: { color: C_FG, fontSize: 12.5, fontWeight: 650 } }, '表级重复（同一张表被两份报告解析）'),
+              tables?.totals ? h('span', { 'data-dup-tables-total': String(tables.totals.groups), style: { ...S.tag, color: (tables.totals.conflicts ?? 0) > 0 ? C_WARN : C_FG3 } }, `共 ${tables.totals.groups} 组 · 重复 ${tables.totals.duplicates ?? 0} · 冲突 ${tables.totals.conflicts ?? 0}`) : null),
+            !tables ? h('div', { style: S.muted, fontSize: 11 }, '加载中…')
+              : tables.error ? h('div', { style: S.muted, fontSize: 11, color: C_WARN }, tables.error)
+              : (tables.groups ?? []).length === 0
+                ? h('div', { 'data-dup-tables-empty': '1', style: { ...S.muted, fontSize: 11 } }, tables.note ?? '没有发现跨来源的重复表')
+                : h('div', { style: { display: 'flex', flexDirection: 'column', gap: 4 } },
+                    h('div', { style: { ...S.muted, fontSize: 11 } }, tables.note ?? ''),
+                    ...(tables.groups ?? []).slice(0, 12).map((g, i) => h('div', { key: 'dt-' + i, 'data-dup-table': g.kind, style: { fontSize: 11.5, color: C_FG3 } },
+                      `${g.kind === 'conflict' ? '冲突' : '重复'} · ${g.key?.app ?? ''}/${g.key?.account ?? ''}/${g.key?.category ?? ''}/${g.key?.subcat ?? ''} → `,
+                      (g.sources ?? []).map((x) => `${x.label ?? x.type} ${x.tables}表/${x.records}条`).join(' + '))))),
+          h('div', { style: { ...S.card, padding: '8px 9px', gap: 4 } },
+            h('div', { style: { ...S.row, gap: 8 } },
+              h('span', { style: { color: C_FG, fontSize: 12.5, fontWeight: 650 } }, '跨来源实体（同一对象被多个来源提到）'),
+              fusion?.totals ? h('span', { 'data-entity-fusion-total': String(fusion.totals.fused), style: { ...S.tag, color: C_ACC } }, `共 ${fusion.totals.fused} 个`) : null),
+            !fusion ? h('div', { style: S.muted, fontSize: 11 }, '加载中…')
+              : fusion.error ? h('div', { style: S.muted, fontSize: 11, color: C_WARN }, fusion.error)
+              : (fusion.groups ?? []).length === 0
+                ? h('div', { 'data-entity-fusion-empty': '1', style: { ...S.muted, fontSize: 11 } }, fusion.note ?? '没有发现跨来源的同一实体')
+                : h('div', { style: { display: 'flex', flexDirection: 'column', gap: 4 } },
+                    h('div', { style: { ...S.muted, fontSize: 11 } }, fusion.note ?? ''),
+                    ...(fusion.groups ?? []).slice(0, 12).map((g, i) => h('div', { key: 'ef-' + i, 'data-entity-fusion': g.kind, style: { fontSize: 11.5, color: C_FG3 } },
+                      `${g.kind}：`, h('b', { style: { color: C_FG2 } }, String(g.value)), ' → ',
+                      (g.sources ?? []).map((x) => `${x.label ?? x.type} ${x.mentions}次`).join(' + '))))),
           note ? h('div', { 'data-dup-export-note': '1', style: { ...S.muted, fontSize: 11 } }, note) : null,
           normNote ? h('div', { 'data-dup-norm': '1', style: { ...S.muted, fontSize: 11, color: C_ACC } }, normNote) : null,
           h('div', { style: S.row },
