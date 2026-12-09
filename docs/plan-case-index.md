@@ -3231,3 +3231,9 @@ REPORT {"ok":true,"clicked":true,"hasSteps":true,"hasStep1":true,"hasStep3":true
 - 坑：打包过程中手动 `rm -rf release-0350` 与仍在写的 electron-builder 竞争，导致 `rename electron.exe → SeeUForensicsAgentPlus.exe` ENOENT 与 `7za` 失败；必须先 `Stop-Process` 旧构建进程再删目录、重跑。
 - 验证：asar 187 项 checks 全 true；目录版 6,102 ms / 便携版 40,423 ms；打包态 settings-check ok（体检 8 项）；打包版 `meiya-index/cli.mjs --scan` 用 `ELECTRON_RUN_AS_NODE` 跑通，识别 3 个美亚案件；`npm test` 267/267。
 - 遗留：打包态 m2-ui-check 未跑（本机无火眼索引库），下一轮造演示索引（火眼 + 美亚混合）补面板 UI 回归；美亚导入器暂无 GUI 入口（当前 CLI）。
+
+### 20.193 混合演示索引 + 打包态 UI 回归（第 167 轮）
+
+- 新增 `scripts/make-demo-index.mjs`（开发脚本，不进打包）：`DDL`+`TYPED_DDL` 建库 → 5 类 artifact（微信/QQ/支付宝/电话/Safari）→ N 条 record+FTS+entity（默认 40000，实体值按序号差异化）→ typed 投影（msg 60/call 30/web 30/contact 20）→ `meta.stats_json`+`manifest.json` → 可选 `importMeiyaCase` 合并美亚同一库；输出 JSON 摘要（5.4 s 生成 40,014 记录 / 135,001 实体 / 56 MB）。
+- 打包态回归（`release/win-unpacked` + v0.3.50）：`m2-ui-check` → **`m2ok:true`**，`kpiSources:true`（来源 KPI：火眼 40000 · 美亚 14）、`entityTotal:120004` 分页正常、`continueScanResumeHint:true`（2 字词预算截断+续扫提示）、`idxChainDeepOk:true`、`searchLongOk:true`、`recordsFilterOk:true`。
+- 坑：① m2 需要绝对 `SEEU_DSH_HOME`/`SEEU_USER_DATA` 才预置活动历史；② 演示记录时间要落在最近 7 天（活动条形/时间范围断言），否则「最近活动」当天 0 行导致 `activityOpenNoteOk` 失败；③ 短词「继续扫描」断言需要数据量足够大让预算截断（800 条 <1.5 s 扫完 → `continueScanResumeHint:false`）。

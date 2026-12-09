@@ -101,3 +101,23 @@ node --test tests/meiya-import.test.mjs
 - 记录的时间只有一个 `ts` 字段，多时间列（创建/修改/发生）暂以语义优先级取第一个；
 - 后续优化：按表并行导出、按案件增量指纹（`manifest.sources[].fingerprint`）、
   面板「来源」筛选（ges / meiya / myos）与美亚专用统计卡片。
+
+## 混合索引演示与打包态回归（开发用）
+
+本机清理掉真实火眼案件后，用 `scripts/make-demo-index.mjs` 现造一个「火眼 + 美亚」混合案件，专门给面板/打包态 e2e 做回归：
+
+```bash
+node scripts/make-demo-index.mjs --dir "E:/forensics/seeu-demo" --records 40000 --meiya-case "E:/forensics/20261015141300O"
+```
+
+- 生成 4 万条火眼风格记录（微信/QQ/支付宝/电话/Safari，含会话/通话/浏览/联系人投影）、1.3 万个实体、`meta.stats_json` 与 `manifest.json`，再调 `importMeiyaCase` 把美亚案件并入**同一个** `case-index.db`；
+- 面板「来源」KPI 显示 `火眼·手机全量 40000 · 美亚 14`，概览 Markdown 带「数据来源」行；
+- 打包态回归（v0.3.50 实测，`release/win-unpacked` exe）：
+
+```bash
+SEEU_DEV_MULTI=1 SEEU_NO_KILL=1 SEEU_UI_EXE="D:/.../release/win-unpacked/SeeUForensicsAgentPlus.exe" SEEU_CASE_DIR="E:/forensics/seeu-demo" SEEU_DSH_HOME="D:/.../.dev/ui-home-demo" SEEU_USER_DATA="D:/.../.dev/ui-ud-demo" SEEU_M2_E2E_PORT=9585 node scripts/e2e/m2-ui-check.mjs
+```
+
+结果 `m2ok:true`：`kpiSources:true`、`entityTotal:120004`（分页正常）、`continueScanResumeHint:true`（4 万条 2 字词扫描触发预算截断、「继续扫描」有续扫提示）、`idxChainDeepOk:true`、`searchLongOk:true`、`recordsFilterOk:true`。
+
+> 注意：`SEEU_DSH_HOME` / `SEEU_USER_DATA` 必须是**绝对路径**（m2 脚本要用它预置活动历史，相对路径会被插件按 dsh 进程 cwd 解析）。
