@@ -1544,6 +1544,108 @@ window.__ModuleLoader__.load({
           resultNode));
     }
 
+    // 「从美亚导入」对话框：选案件目录 → 扫描案件 → 预览表行数 → 写进当前索引库。
+    function MeiyaDialog({ initialDir, db, onClose, onImported }) {
+      const [dir, setDir] = useState(initialDir || '');
+      const [cases, setCases] = useState([]);
+      const [caseDir, setCaseDir] = useState('');
+      const [python, setPython] = useState(null);
+      const [preview, setPreview] = useState(null);
+      const [appendMode, setAppendMode] = useState(true);
+      const [busy, setBusy] = useState('');
+      const [error, setError] = useState('');
+      const [result, setResult] = useState(null);
+
+      const doScan = async () => {
+        if (!dir.trim()) { setError('先填美亚案件所在目录（或其上级目录）'); return; }
+        setBusy('scan'); setError(''); setCases([]); setPreview(null);
+        try {
+          const body = await api('/meiya/scan', { dir: dir.trim() });
+          setPython(body.python === true);
+          setCases(body.cases ?? []);
+          if ((body.cases ?? []).length === 1) setCaseDir(body.cases[0].caseDir);
+        } catch (e) { setError(String(e.message ?? e)); }
+        finally { setBusy(''); }
+      };
+
+      const doPreview = async () => {
+        if (!caseDir.trim()) { setError('先选一个美亚案件'); return; }
+        setBusy('preview'); setError(''); setPreview(null);
+        try {
+          const body = await api('/meiya/preview', { caseDir: caseDir.trim() });
+          setPreview(body);
+        } catch (e) { setError(String(e.message ?? e)); }
+        finally { setBusy(''); }
+      };
+
+      const doImport = async () => {
+        if (!caseDir.trim()) { setError('先选一个美亚案件'); return; }
+        if (!db) { setError('当前没有选中的索引库：先在面板里选一个库（或先建库）'); return; }
+        setBusy('import'); setError(''); setResult(null);
+        try {
+          const body = await post('/meiya/import', { caseDir: caseDir.trim(), db, append: appendMode });
+          setResult(body);
+        } catch (e) { setError(String(e.message ?? e)); }
+        finally { setBusy(''); }
+      };
+
+      const row = (label, node) => h('div', { style: { display: 'flex', alignItems: 'center', gap: 8 } },
+        h('span', { style: { ...S.muted, width: 92, flex: 'none', fontSize: 11.5 } }, label), node);
+      const nonEmpty = preview ? preview.nonEmpty : 0;
+      const resultNode = result
+        ? h('div', { style: S.noticeOk },
+            result.skipped
+              ? `源数据库未变化，已跳过（${result.reason ?? '指纹一致'}）`
+              : `导入完成：${result.records ?? 0} 条记录 · ${result.tables?.length ?? 0} 张表 · ${(result.elapsedMs / 1000).toFixed(1)} 秒`,
+            h('div', { style: { ...S.row, marginTop: 6 } },
+              actionButton('完成并查看索引', () => onImported(result), { primary: true })))
+        : null;
+      return h('div', {
+        style: {
+          position: 'fixed', inset: 0, zIndex: 90, background: 'rgba(3, 8, 20, .62)',
+          display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 24,
+        },
+        onClick: (e) => { if (e.target === e.currentTarget) onClose(); },
+      },
+        h('div', { className: 'seeu-scroll', style: { ...S.card, width: 'min(720px, 94vw)', maxHeight: '86vh', overflow: 'auto', gap: 8, background: C_BG1, border: '1px solid ' + C_L2 } },
+          h('div', { style: { ...S.row, justifyContent: 'space-between' } },
+            h('span', { style: { color: C_FG, fontSize: 13.5, fontWeight: 650 } }, '从美亚（DC / 取证大师）导入'),
+            actionButton('关闭', onClose, {})),
+          h('div', { style: { ...S.muted, fontSize: 11.5 } },
+            '把美亚案件的 .ddb / .taac 业务表写进当前索引库（record + 全文索引 + 实体），与火眼数据同库同检索；只读美亚案件，不改原始数据。'),
+          python === false ? h('div', { style: S.noticeErr }, '没找到带 duckdb 的 python：设置 SEEU_PYTHON 或 pip install duckdb') : null,
+          row('目录', h('input', {
+            style: { ...S.input, flex: 1 }, value: dir, spellCheck: false,
+            placeholder: 'E:/forensics 或 E:/forensics/20261015141300O',
+            onChange: (e) => setDir(e.target.value),
+            onKeyDown: (e) => { if (e.key === 'Enter') doScan(); },
+          })),
+          h('div', { style: { ...S.row, paddingLeft: 100 } },
+            actionButton(busy === 'scan' ? '扫描中…' : '扫描美亚案件', doScan, { disabled: busy === 'scan' }),
+            h('span', { style: { ...S.muted, fontSize: 11 } }, cases.length ? `找到 ${cases.length} 个案件` : '')),
+          cases.length ? row('案件', h('div', { className: 'seeu-scroll', style: { flex: 1, maxHeight: 150, overflow: 'auto', border: '1px solid ' + C_L2, borderRadius: 6, padding: '4px 8px' } },
+            ...cases.map((item) => h('label', { key: item.caseDir, style: { ...S.row, gap: 6, fontSize: 11.5, color: C_FG2, padding: '3px 0' } },
+              h('input', { type: 'radio', name: 'meiya-case', checked: caseDir === item.caseDir, onChange: () => { setCaseDir(item.caseDir); setPreview(null); } }),
+              h('span', null, item.caseNumber),
+              h('span', { style: { ...S.muted, fontSize: 10.5 } }, `${item.confidence} · ${item.caseDir}`))))) : null,
+          row('表', h('div', { style: { ...S.row, flex: 1, gap: 8 } },
+            actionButton(busy === 'preview' ? '读取中…' : '预览表行数', doPreview, { disabled: busy === 'preview' || !caseDir }),
+            preview ? h('span', { style: { ...S.muted, fontSize: 11.5 } }, `${preview.caseNumber} · 非空表 ${nonEmpty} 张 · 合计 ${preview.totalRows} 行`) : null)),
+          preview && preview.tables?.length ? h('div', { className: 'seeu-scroll', style: { marginLeft: 100, maxHeight: 140, overflow: 'auto', border: '1px solid ' + C_L2, borderRadius: 6, padding: '4px 8px', fontSize: 11 } },
+            ...preview.tables.slice(0, 30).map((item) => h('div', { key: item.table, style: { ...S.row, justifyContent: 'space-between', color: item.rows ? C_FG2 : C_FG3 } },
+              h('span', null, item.table),
+              h('span', null, `${item.rows} 行`)))) : null,
+          row('写入方式', h('label', { style: { ...S.row, gap: 6, fontSize: 11.5, color: C_FG2 } },
+            h('input', { type: 'checkbox', checked: appendMode, onChange: (e) => setAppendMode(e.target.checked) }),
+            h('span', null, appendMode ? '增量导入：源库没变就跳过，只导出变化的表（推荐）' : '全量重导（重新扫描所有表，按记录去重）'))),
+          row('索引库', h('span', { style: { ...S.muted, fontSize: 11, fontFamily: FONT_CODE, flex: 1, wordBreak: 'break-all' } }, db || '（未选择）')),
+          h('div', { style: S.row },
+            actionButton(busy === 'import' ? '导入中…' : '导入到当前索引库', doImport, { primary: true, disabled: busy === 'import' || !caseDir || !db }),
+            h('span', { style: { ...S.muted, fontSize: 11 } }, '大库导入可能需要几分钟，请勿关闭面板')),
+          error ? h('div', { style: S.noticeErr }, error) : null,
+          resultNode));
+    }
+
     function Panel() {
       const [dir, setDir] = useState(() => localStorage.getItem('seeu.indexDir') ?? '')
       const [buildConc, setBuildConc] = useState(() => {
@@ -1754,6 +1856,7 @@ window.__ModuleLoader__.load({
       const [error, setError] = useState('');
       const [crumbs, setCrumbs] = useState([]);
       const [myosOpen, setMyosOpen] = useState(false);
+      const [meiyaOpen, setMeiyaOpen] = useState(false);
 
       // 跨案 badge 需要提前知道数量；失败静默（badge 不显示），不影响主流程。
       const crossInfo = useLoad(() => api('/cross/list', {}), []);
@@ -2314,7 +2417,8 @@ window.__ModuleLoader__.load({
               style: { ...S.input, width: 132, flex: 'none' },
             }, h('option', { value: '1500' }, '短词 1.5 秒'), h('option', { value: '2500' }, '短词 2.5 秒'), h('option', { value: '5000' }, '短词 5 秒'), h('option', { value: '10000' }, '短词 10 秒')),
             scanNote ? h('span', { style: S.muted }, scanNote) : null,
-            actionButton('从 MYOS 导入…', () => setMyosOpen(true), { disabled: busy === 'build', title: '从超级取证大师（MYOS）的结果库导入为 SeeU 索引' })),
+            actionButton('从 MYOS 导入…', () => setMyosOpen(true), { disabled: busy === 'build', title: '从超级取证大师（MYOS）的结果库导入为 SeeU 索引' }),
+            actionButton('从美亚导入…', () => setMeiyaOpen(true), { disabled: busy === 'build', title: '把美亚（DC / 取证大师）案件数据导入当前索引库（与火眼同库）' })),
           progress ? (() => {
             const bp = progress.progress ?? null;
             const tag = bp?.phaseLabel ?? progress.phase ?? '建库';
@@ -2580,6 +2684,17 @@ window.__ModuleLoader__.load({
             style: { ...S.muted, color: C_WARN, fontSize: 12 },
           }, activityNote) : null),
         onboarding,
+        meiyaOpen ? h(MeiyaDialog, {
+          initialDir: dir.trim(),
+          db,
+          onClose: () => setMeiyaOpen(false),
+          onImported: async (info) => {
+            setMeiyaOpen(false);
+            if (info?.db) { setDb(info.db); loadNode(info.db, 'root'); }
+            try { await scan(dir.trim()); } catch { /* 忽略 */ }
+            setCopyNote(info?.skipped ? '美亚数据未变化，已跳过' : `已导入美亚数据：${info?.records ?? 0} 条记录`);
+          },
+        }) : null,
         myosOpen ? h(MyosDialog, {
           initialDir: dir.trim(),
           onClose: () => setMyosOpen(false),

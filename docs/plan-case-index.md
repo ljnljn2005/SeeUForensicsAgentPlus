@@ -3244,3 +3244,11 @@ REPORT {"ok":true,"clicked":true,"hasSteps":true,"hasStep1":true,"hasStep3":true
 - `tools/meiya-index/import.mjs` 新增 `sourceIdentity()`（size+mtimeMs）、`changedTables()`（只挑行数变化的表，忽略 0 行表）、`scanMeiyaStats()`（跑 `--stats-only` 并解析）、`readMeiyaFingerprint()`；`importMeiyaCase` 在 `--append` 且未显式 `--tables` 时：身份一致 → 直接返回 `{skipped:true}`；身份变化 → 表行数对比，无变化则只更新指纹后跳过，有变化则只导出变化表（`options.tables = changed`）；成功后把 `fingerprint {identity, tables, checkedAt}` 写进 manifest 的美亚来源条目。
 - 文档：`docs/meiya-import.md` 新增「增量导入」段（含实测：首导 2,872 ms / 增量跳过 **212 ms**）。
 - 测试：`tests/meiya-import.test.mjs` 端到端改为「首导 3 行 → 二次 append 跳过 → 源库加 1 行再 append 增量导入到 4 行」，并断言 manifest 指纹；另加 `changedTables/sourceIdentity` 单测 → `npm test` **269/269**、`check:overlay` OK。
+
+### 20.195 面板「从美亚导入…」入口 + m2 打包态断言（第 169 轮）
+
+- 插件新增 3 条路由：`GET /meiya/scan`（`scanMeiyaCases` 递归扫描，最多 60 案，返回 `{dir, python, cases}`）、`GET /meiya/preview`（`detectMeiyaCase` + `scanMeiyaStats` 只读行数，返回 `{caseNumber, confidence, tables:[{table,rows}], nonEmpty, totalRows}`）、`POST /meiya/import`（`importMeiyaCase({caseDir, db, append})`，写 `recordActivity('meiya-import')` 并 `refreshBrief()`）。
+- 客户端新增 `MeiyaDialog`：目录输入 + 扫描案件（单选列表）+ 预览表行数（前 30 张表）+ 增量勾选 + 目标索引库只读展示 + 导入按钮 + 结果提示；工具栏按钮在「从 MYOS 导入…」右侧；导入完成回到面板并刷新树/索引列表。
+- `scripts/e2e/m2-ui-check.mjs` 新增断言：`meiyaButton`（按钮可点）、`meiyaDialog`（标题/按钮文案）、`meiyaDirTyped`（填 `E:/forensics`）、`meiyaScanClick`、`meiyaScanOk`（扫描后页面出现真实案号 `20261015141300O` 或「找到 N 个案件」），已纳入 `m2ok`。
+- 验证：dev m2（4 万条混合演示库）→ **`m2ok:true`**、`meiyaDialog:true`、`meiyaScanOk:true`；路由手工实测：`/meiya/scan` 返回 3 案、`/meiya/preview` 返回 `nonEmpty/totalRows`、`/meiya/import` 首次导入成功、二次 `skipped:true`。
+- 坑：① 插件里没有 `logShell`（只有 `pathBase` 等），回调改成空实现；② m2 里 `ev()` 内联正则转义易被 Python 补丁吃掉，断言改在 `bodyText()` 上做普通正则匹配。

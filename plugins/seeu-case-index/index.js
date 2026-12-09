@@ -11,6 +11,8 @@ import { entitiesCsv, genericCsv, recordsCsv, searchCsv } from '../../tools/ges-
 import { attachMounts, loadEvidenceMounts } from '../../tools/ges-index/mounts.mjs';
 import { crossDbPath, findEntity, findImage, listCases, openCross, crossStats, syncAll, syncCase, topShared } from '../../tools/ges-index/cross.mjs';
 import { myosCases, myosImport, myosImportBatch, myosMaterials, myosResultDbs, myosTableCounts, myosTables } from './myos.mjs';
+import { detectMeiyaCase, scanMeiyaCases } from '../../tools/meiya-index/detect.mjs';
+import { importMeiyaCase, resolvePython, scanMeiyaStats } from '../../tools/meiya-index/import.mjs';
 import { forgetExtraDir, readExtraDirs, rememberExtraDir } from '../../tools/ges-index/extra-dirs.mjs';
 import { activityFile, clearActivity, formatActivitySummary, readActivity, recordActivity, removeActivity, summarizeActivity } from '../../tools/ges-index/activity.mjs';
 import { runChainCheck } from '../../tools/chain-check-run.mjs';
@@ -304,6 +306,72 @@ async function handle(req, res) {
         return true;
       }
       return send(res, result.exitCode === 2 ? 404 : 200, { ok: result.exitCode === 0, ...result });
+    }
+    // ---------- 美亚（DC / 取证大师）数据导入 ----------
+    // 面板「从美亚导入…」走这里：扫描案件 → 预览表行数 → 写进同一个 case-index.db。
+    if (path.startsWith('/meiya/')) {
+      if (req.method === 'GET' && path === '/meiya/scan') {
+        const dir = url.searchParams.get('dir') ?? '';
+        if (!dir) return send(res, 400, { error: '缺少 dir 参数' });
+        const cases = scanMeiyaCases(dir, { maxDepth: 4 }).slice(0, 60).map((item) => ({
+          caseDir: item.caseDir,
+          caseNumber: item.caseNumber,
+          confidence: item.confidence,
+          ddb: item.ddb,
+          taac: item.taac,
+        }));
+        return send(res, 200, { dir, python: Boolean(resolvePython()), cases });
+      }
+      if (req.method === 'GET' && path === '/meiya/preview') {
+        const caseDir = url.searchParams.get('caseDir') ?? '';
+        const detected = detectMeiyaCase(caseDir);
+        if (!detected) return send(res, 400, { error: '不是美亚案件目录（缺少 .ddb，或 .taac+res）' });
+        const python = resolvePython();
+        if (!python) return send(res, 400, { error: '找不到带 duckdb 的 python：设置 SEEU_PYTHON 或 pip install duckdb' });
+        const stats = await scanMeiyaStats({ caseDir: detected.caseDir, ddb: detected.ddb, taac: detected.taac, python });
+        const tables = Object.entries(stats.tables)
+          .map(([table, rows]) => ({ table, rows: Number(rows) || 0 }))
+          .sort((a, b) => b.rows - a.rows || a.table.localeCompare(b.table));
+        return send(res, 200, {
+          caseNumber: detected.caseNumber,
+          confidence: detected.confidence,
+          caseDir: detected.caseDir,
+          tables,
+          nonEmpty: tables.filter((item) => item.rows > 0).length,
+          totalRows: tables.reduce((sum, item) => sum + item.rows, 0),
+        });
+      }
+      if (req.method === 'POST' && path === '/meiya/import') {
+        const body = await readBody(req);
+        const caseDir = String(body.caseDir ?? '');
+        const dbPath = String(body.db ?? '');
+        if (!caseDir) return send(res, 400, { error: '缺少 caseDir' });
+        if (!dbPath) return send(res, 400, { error: '缺少目标索引库 db' });
+        const python = resolvePython();
+        if (!python) return send(res, 400, { error: '找不到带 duckdb 的 python：设置 SEEU_PYTHON 或 pip install duckdb' });
+        const result = await importMeiyaCase({
+          caseDir,
+          dbPath,
+          append: body.append !== false,
+          python,
+          log: () => {},
+        });
+        try {
+          recordActivity({
+            kind: 'meiya-import',
+            title: pathBase(result.caseNumber || caseDir),
+            detail: result.skipped ? '源库未变化，已跳过' : `${result.records ?? 0} 条 · ${result.tables?.length ?? 0} 表`,
+            caseDir: caseDir,
+            dbFile: dbPath,
+            rows: result.records ?? 0,
+          });
+        } catch {
+          // 忽略活动记录失败。
+        }
+        try { refreshBrief(); } catch { /* 忽略 */ }
+        return send(res, 200, result);
+      }
+      return send(res, 404, { error: 'not found' });
     }
     // ---------- MYOS（超级取证大师）取证结果导入 ----------
     // 面板「从 MYOS 导入」走这里：列案件/检材/结果库表，再把一张表落成 SeeU 索引。

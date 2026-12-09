@@ -137,3 +137,21 @@ SEEU_DEV_MULTI=1 SEEU_NO_KILL=1 SEEU_UI_EXE="D:/.../release/win-unpacked/SeeUFor
 | `--append`（源库未变） | **212 ms** | `skipped:true`，0 次导出 |
 
 用法不变：`npm run meiya:import -- --case <案件目录> --db <case-index.db> --append`。
+
+## 面板入口「从美亚导入…」（v0.3.51 起）
+
+索引面板工具栏「从 MYOS 导入…」右侧新增 **【从美亚导入…】**，流程：
+
+1. 填目录（案件目录或其上级目录，如 `E:/forensics`）→【扫描美亚案件】，列出识别到的案件（案号 + confidence + 路径）；
+2. 选中案件 →【预览表行数】，显示 `taac:/ddb` 各表行数（非空表数、合计行数）；
+3. 勾选「增量导入」（默认）→【导入到当前索引库】：写入**当前选中的** `case-index.db`，与火眼数据同库；导入完成可【完成并查看索引】。
+
+后端路由（插件 `plugins/seeu-case-index/index.js`）：
+
+| 路由 | 作用 |
+|---|---|
+| `GET /meiya/scan?dir=` | 递归扫描美亚案件（`scanMeiyaCases`，最多 60 条） |
+| `GET /meiya/preview?caseDir=` | 识别案件 + `--stats-only` 读各表行数（不导出数据） |
+| `POST /meiya/import` | `importMeiyaCase`（`{caseDir, db, append}`），写活动记录并刷新会话概览 |
+
+打包态回归：`m2-ui-check` 新增 `meiyaDialog`/`meiyaScanOk` 断言（打开对话框 → 填 `E:/forensics` → 扫描 → 必须出现真实案号），packaged 版验证通过。
