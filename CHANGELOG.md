@@ -4,6 +4,12 @@ SeeUForensicsAgentPlus 的版本更新记录（新 → 旧）。每个版本的�
 
 ## 未发布
 
+### 来源筛选（记录视图 + 导出 + MCP）
+
+- 记录视图新增**来源下拉**（火眼建库 / 美亚导入 / MYOS 导入 / 外部目录，选项带记录数），可单独看「只看美亚导入的记录」，并自动带入【导出 CSV】与引用清单。
+- `GET /records`、`GET /export/records.csv`、MCP `index_search` 均支持 `source=`（按 `evidence.type` 过滤，可与其他筛选叠加）。
+- 测试：`tests/records-source.test.mjs` 2 例 → `npm test` **298/298**；dev m2 增加来源筛选断言（UI 选中 + API 复核）。
+
 ### 美亚导入吞吐基准
 
 - 新增 `scripts/perf-import.mjs`（`npm run perf:import`）：用 python duckdb 合成 `.ddb` 案件（默认 20 表 × 10,000 行），分别以「快速写 / 安全写」两种模式导入并输出记录数、耗时、行/秒与库大小，用于回归吞吐而不是只看单次耗时。

@@ -408,6 +408,7 @@ window.__ModuleLoader__.load({
         eid: seed?.eid != null ? String(seed.eid) : '',
         app: seed?.app ?? '',
         category: seed?.category ?? '',
+        source: seed?.source ?? '',
         q: seed?.q ?? '',
         from: seed?.from ?? '',
         to: seed?.to ?? '',
@@ -423,9 +424,11 @@ window.__ModuleLoader__.load({
       const [evList, setEvList] = useState([]);
       // 应用/类别下拉：来自 /facets（按当前库的 record 统计）
       const [facets, setFacets] = useState(null);
+      // 来源下拉：来自 /stats 的 sources（火眼/美亚/MYOS/外部目录…）
+      const [sources, setSources] = useState([]);
       useEffect(() => {
         let alive = true;
-        if (!db) { setEvList([]); setFacets(null); return undefined; }
+        if (!db) { setEvList([]); setFacets(null); setSources([]); return undefined; }
         (async () => {
           try {
             const body = await api('/evidences', { db });
@@ -438,6 +441,12 @@ window.__ModuleLoader__.load({
             if (alive) setFacets(f?.apps?.length ? f : null);
           } catch {
             if (alive) setFacets(null);
+          }
+          try {
+            const st = await api('/stats', { db });
+            if (alive) setSources(Array.isArray(st?.sources) ? st.sources : []);
+          } catch {
+            if (alive) setSources([]);
           }
         })();
         return () => { alive = false; };
@@ -458,12 +467,12 @@ window.__ModuleLoader__.load({
       };
       const apply = () => { setOffset(0); setApplied({ ...draft }); };
       const clear = () => {
-        const next = { eid: '', app: '', category: '', q: '', from: '', to: '' };
+        const next = { eid: '', app: '', category: '', source: '', q: '', from: '', to: '' };
         setDraft(next);
         setApplied(next);
         setOffset(0);
       };
-      const hasFilter = !!(applied.eid || applied.app || applied.category || applied.q || applied.from || applied.to);
+      const hasFilter = !!(applied.eid || applied.app || applied.category || applied.source || applied.q || applied.from || applied.to);
       const total = data?.total ?? 0;
       const rows = data?.rows ?? [];
       // 把当前页记录导出成带 Goldeneyes 句柄的清单（逐条 /cite 回查）
@@ -566,6 +575,17 @@ window.__ModuleLoader__.load({
           },
             h('option', { value: '' }, '全部类别'),
             ...((facets?.categories ?? []).map((a) => h('option', { key: a.category, value: a.category }, a.category + '（' + a.n + '）')))),
+          h('select', {
+            style: { ...S.input, flex: 'none', width: 150 },
+            value: draft.source ?? '',
+            disabled: !db,
+            title: '按来源筛选：火眼建库 / 美亚导入 / MYOS 导入 / 外部目录',
+            'data-records-source': '1',
+            onChange: (e) => setDraft((d) => ({ ...d, source: e.target.value })),
+            onKeyDown: (e) => { if (e.key === 'Enter') apply(); },
+          },
+            h('option', { value: '' }, '全部来源'),
+            ...((sources ?? []).map((src) => h('option', { key: src.type, value: src.type }, (src.label ?? src.type) + '（' + src.records + '）')))),
           narrowInput(draft.q, (v) => setDraft((d) => ({ ...d, q: v })), '关键词 q', { width: 140, onEnter: apply }),
           narrowInput(draft.from, (v) => setDraft((d) => ({ ...d, from: v })), '起 2025-04-01', { width: 108, onEnter: apply }),
           narrowInput(draft.to, (v) => setDraft((d) => ({ ...d, to: v })), '止 2025-04-30', { width: 108, onEnter: apply }),

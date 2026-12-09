@@ -723,7 +723,7 @@ async function handle(req, res) {
       }
       if (path === '/records') {
         const opts = { limit: url.searchParams.get('limit') ?? 20, offset: url.searchParams.get('offset') ?? 0, scanBudgetMs: scanBudgetMs() };
-        for (const k of ['eid', 'app', 'account', 'category', 'artifact', 'q', 'from', 'to']) if (url.searchParams.get(k)) opts[k] = url.searchParams.get(k);
+        for (const k of ['eid', 'app', 'account', 'category', 'artifact', 'source', 'q', 'from', 'to']) if (url.searchParams.get(k)) opts[k] = url.searchParams.get(k);
         return send(res, 200, records(db, opts));
       }
       if (path === '/cite') {
@@ -766,7 +766,7 @@ async function handle(req, res) {
       }
       if (path === '/export/records.csv') {
         const opts = {};
-        for (const k of ['eid', 'app', 'account', 'category', 'artifact', 'from', 'to', 'q']) {
+        for (const k of ['eid', 'app', 'account', 'category', 'artifact', 'source', 'from', 'to', 'q']) {
           if (url.searchParams.get(k)) opts[k] = url.searchParams.get(k);
         }
         // 导出整批：短词逐页扫描会重复扫，预算按页给足（每页最多 2.5 s × 页数会太慢），

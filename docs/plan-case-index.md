@@ -3393,3 +3393,11 @@ REPORT {"ok":true,"clicked":true,"hasSteps":true,"hasStep1":true,"hasStep3":true
 - 新增 `scripts/perf-import.mjs`（`npm run perf:import`）：`--rows`（默认 10000）/`--tables`（默认 20）/`--json`/`--reuse`/`--out`；内部用 `resolvePython()` 调 python duckdb 生成合成 `.ddb`（表 `bench_msg_NN`，列 id/ts/content/url/phone/account/extra，含 138 手机号与 URL 便于实体抽取），再用 `importMeiyaCase()` 跑两遍（`SEEU_MEIYA_SAFE_WRITE=1` 为安全写，否则快速写），打印「模式/记录数/耗时/行每秒/库大小」与倍率，记录数为 0 时 `PERF-FAIL` 退出 1。
 - 实测（16 表 × 8,000 行 = 128,000 行）：安全写 25,686 ms / 4,983 行/秒；快速写 18,183 ms / 7,040 行/秒；**1.41×**；库 223.8 MiB。
 - 坑：`importMeiyaCase()` 的返回是**扁平对象**（`{ok,db,caseNumber,eid,tables,records,entities,artifacts,elapsedMs,manifestPath,fingerprint}`），不是 `{counts:{...}}`；目标库参数名是 `dbPath` 不是 `db`。
+
+### 20.216 记录视图来源筛选
+
+- `tools/ges-index/query.mjs`：`records()`（以及 `search()`）新增 `opts.source` → `r.eid in (select eid from evidence where type=?)`，与其他筛选可叠加。
+- 插件：`/records` 与 `/export/records.csv` 透传 `source` 参数；MCP `index_search` 增加 `source` 入参并转发。
+- 面板 `RecordsView`：新增来源 `<select data-records-source>`（选项来自 `/stats.sources`，标签显示「美亚（16）」），清空/重置一并处理；导出 CSV 自动带当前 `source`。
+- 测试：`tests/records-source.test.mjs` 2 例（来源过滤、与 eid/app/关键词叠加）→ `npm test` 298/298。
+- e2e：m2 增加 `recordsSourcePick`（UI 选中）+ `recordsSourceApiTotal`（同条件 API 复核 `total=16`），`recordsSourceFilterOk` 取两者之一；**坑**：m2 里同一屏有多个「查询」按钮（检索/记录两个视图都渲染），必须按「距离当前 select 的纵向距离」挑最近的那个，否则点到检索视图的按钮，记录数一直是 0。
