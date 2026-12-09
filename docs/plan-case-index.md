@@ -3275,3 +3275,12 @@ REPORT {"ok":true,"clicked":true,"hasSteps":true,"hasStep1":true,"hasStep3":true
 - 验证：`tests/dedup.test.mjs` 4 例（来源统计、同时间+应用+正文配对、limit/单来源说明、极小预算不炸）→ `npm test` **273/273**、overlay OK。
   - 演示库（4 万条火眼 + 14 条美亚）`findCrossSourceDuplicates`：驱动 `meiya`、scanned 14、**534 ms**、0 组；注入 1 条与火眼完全相同的记录后 **219 ms** 报 1 组（火眼·手机全量 + 美亚各 1 条）。
 - 坑：① 最初 `MIN_TEXT=8` 把常见的 6 字中文短消息全过滤掉，导致驱动方探空 → 改 4；② `group.count` 忘了累加（输出恒 0）→ 由 sources 求和；③ MCP 工具数测试从 10 改 11 且顺序按实际定义（`chain_check` 之后）。
+
+### 20.198 v0.3.52：面板跨来源重复 + 打包回归（第 172 轮）
+
+- 客户端新增 `DuplicatesDialog`（按钮 `跨来源重复…`，工具栏在「从美亚导入…」右侧）：打开即调 `GET /duplicates?db=&limit=20&budgetMs=8000`，展示「来源记录 / 驱动方 / 已扫描行数」+ 分组列表（时间 · 应用 · 正文摘要 + 各来源条数徽标），可 8 秒/20 秒两档重扫；空结果给「没有发现跨来源重复（在扫描范围内）」。
+- `scripts/make-demo-index.mjs`：混合库导入美亚后，再开一个连接把火眼首条记录原样复制到美亚检材下（同 app/ts/text），保证演示库可稳定复现「1 组跨来源重复」。
+- `scripts/e2e/m2-ui-check.mjs` 新增断言 `dupButton/dupDialogOk/dupCount/dupHead` 并纳入 `m2ok`。
+- 打包与回归（v0.3.52）：NSIS `320,069,502`、portable `270,623,307`、asar `566,640,607`（32,981 entries）、目录版 `1,262,853,227`；asar 194 项全 true；启动 33,941 / 50,943 ms；打包态 m2 `m2ok:true`（`dupCount:"1"`）、settings `ok:true`。
+- 坑：① `make-demo-index.mjs` 里 `db.close()` 在美亚导入前执行，注入代码继续用旧句柄会静默失败（catch 吞掉）→ 另开 `new DatabaseSync(dbPath)`；② m2 补丁里把 `[^
+]` 写进 JS 模板会产生真实换行导致语法错误 → 改用 `String.fromCharCode(10)` 切行；③ 打包后 `app.asar` 尺寸检查需把脚本里 `win-unpacked-035X` 路径同步改到新目录。

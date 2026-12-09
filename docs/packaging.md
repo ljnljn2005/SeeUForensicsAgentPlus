@@ -1386,3 +1386,13 @@ asar 自检（`.probe/asar-026-check.mjs`：`@electron/asar.listPackage` 条目�
 - 打包态 m2（`SEEU_CASE_DIR=E:/forensics/seeu-demo`，4 万条火眼 + 14 条美亚混合库，`SEEU_DSH_HOME`/`SEEU_USER_DATA` 用**绝对路径**）→ **`m2ok:true`**：`kpiSources`、`meiyaDialog`、`meiyaScanOk`、`entityTotal:120004`、`continueScanResumeHint`、`idxChainDeepOk`、`searchLongOk`、`recordsFilterOk` 全 true。
 - 打包态 `settings-check --exe …/win-unpacked-0351/SeeUForensicsAgentPlus.exe` → `ok:true`（体检 8 项、`toolsRows:3`、`errors:[]`）。
 - 坑：见 plan §20.196（`win-unpacked` 被占用时的绕行、m2 活动历史预置要求绝对 `SEEU_DSH_HOME`）。
+
+### v0.3.52 回归验证（第 172 轮：面板跨来源重复 + MCP index_duplicates）
+
+- 打包：`npx electron-builder --win --x64 -c.directories.output=release-0352`（exit 0，约 14 分钟，无证书跳过签名）。
+- 产物：NSIS `320,069,502 B`（blockmap `332,102 B`）、portable `270,623,307 B`、`app.asar` `566,640,607 B`（32,981 entries）、目录版总计 `1,262,853,227 B`；目录版放 `release/win-unpacked-0352/`（`release/win-unpacked` 仍被旧进程占用）。
+- asar 自检 `.probe/asar-0352-check.mjs`：`entries 32981`、`missing []`、**194 项检查全 true**（新增 `dupUi`/`dupRoute`/`dupMcp`/`dedupModule`）。
+- 启动：目录版 `--port 9641` → `ok:true, elapsedMs:33941`；portable `--port 9642` → `ok:true, elapsedMs:50943`。
+- 打包态 m2（4 万条火眼 + 15 条美亚，含 1 条注入的跨来源重复）→ **`m2ok:true`**：`dupDialogOk:true`、`dupCount:"1"`、`dupHead:"来源记录：pf 40000 · meiya 15 · 驱动方 meiya · 已扫描 15 行"`、`meiyaScanOk:true`、`kpiSources:true`、`entityTotal:120004`。
+- 打包态 `settings-check --exe …/win-unpacked-0352/SeeUForensicsAgentPlus.exe` → `ok:true`（体检 8 项、`toolsRows:3`、`errors:[]`）。
+- 坑：多开 Electron 后立刻跑 settings-check，mock 网关首次探测可能 8 秒超时（`模型探测超时 8000ms`）——先 `taskkill electron/SeeUForensicsAgentPlus` 再跑即可，一次通过。

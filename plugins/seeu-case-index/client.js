@@ -1545,6 +1545,60 @@ window.__ModuleLoader__.load({
     }
 
     // 「从美亚导入」对话框：选案件目录 → 扫描案件 → 预览表行数 → 写进当前索引库。
+    // 「跨来源重复」对话框：只读配对火眼/美亚等来源之间重复解析的同一事件。
+    function DuplicatesDialog({ db, onClose }) {
+      const [data, setData] = useState(null);
+      const [loading, setLoading] = useState(true);
+      const [error, setError] = useState('');
+      const run = async (budgetMs) => {
+        setLoading(true); setError('');
+        try {
+          const body = await api('/duplicates', { db, limit: 20, budgetMs });
+          setData(body);
+        } catch (e) { setError(String(e.message ?? e)); }
+        finally { setLoading(false); }
+      };
+      useEffect(() => { void run(8000); }, [db]);
+      const groups = data?.groups ?? [];
+      const srcText = (data?.sources ?? []).map((s) => `${s.label ?? s.type} ${s.records}`).join(' · ');
+      const head = data
+        ? `来源记录：${srcText || '无'} · 驱动方 ${data.driver ?? '-'} · 已扫描 ${data.scanned ?? 0} 行${data.partial ? '（预算用尽，未扫完）' : ''}`
+        : '';
+      return h('div', {
+        style: {
+          position: 'fixed', inset: 0, zIndex: 90, background: 'rgba(3, 8, 20, .62)',
+          display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 24,
+        },
+        onClick: (e) => { if (e.target === e.currentTarget) onClose(); },
+      },
+        h('div', { className: 'seeu-scroll', style: { ...S.card, width: 'min(760px, 94vw)', maxHeight: '86vh', overflow: 'auto', gap: 8, background: C_BG1, border: '1px solid ' + C_L2 } },
+          h('div', { style: { ...S.row, justifyContent: 'space-between' } },
+            h('span', { 'data-dup-dialog': '1', style: { color: C_FG, fontSize: 13.5, fontWeight: 650 } }, '跨来源重复（只读）'),
+            actionButton('关闭', onClose, {})),
+          h('div', { style: { ...S.muted, fontSize: 11.5 } },
+            '火眼与美亚解析同一份检材时，同一事件（同时间 + 同应用 + 同正文）可能在同一个索引库里出现两次。这里只做配对与展示，不修改任何数据。'),
+          head ? h('div', { 'data-dup-head': '1', style: { ...S.muted, fontSize: 11.5 } }, head) : null,
+          loading
+            ? h('div', { style: S.muted }, '正在扫描（以记录最少的来源为驱动方）…')
+            : error
+              ? h('div', { style: S.noticeErr }, error)
+              : groups.length === 0
+                ? h('div', { 'data-dup-empty': '1', style: S.noticeOk }, data?.note ?? '没有发现跨来源重复（在扫描范围内）')
+                : h('div', { style: { display: 'flex', flexDirection: 'column', gap: 6 } },
+                    h('div', { 'data-dup-count': String(groups.length), style: { ...S.muted, color: C_WARN, fontSize: 12 } }, data?.note ?? `发现 ${groups.length} 组`),
+                    ...groups.map((g, i) => h('div', { key: 'dup-' + i, style: { ...S.card, padding: '7px 9px', gap: 4 } },
+                      h('div', { style: { ...S.row, gap: 8 } },
+                        h('span', { style: { ...S.tag, color: C_ACC } }, String(i + 1)),
+                        h('span', { style: { fontSize: 11.5, color: C_FG2 } }, `${g.key?.ts ?? ''} · ${g.key?.app ?? ''}`),
+                        ...(g.sources ?? []).map((s) => h('span', { key: 'dup-src-' + s.type, style: { ...S.tag, color: C_FG3 } }, `${s.label ?? s.type} ${s.count}`))),
+                      h('div', { style: { fontSize: 11.5, color: C_FG3, fontFamily: 'ui-monospace, Consolas, monospace', whiteSpace: 'pre-wrap', wordBreak: 'break-all' } }, String(g.key?.snip ?? ''))))),
+          h('div', { style: S.row },
+            actionButton(loading ? '扫描中…' : '重新扫描（8 秒预算）', () => run(8000), { disabled: loading }),
+            actionButton('加大预算到 20 秒', () => run(20000), { disabled: loading }),
+            h('span', { style: S.muted }, '大库上扫描会变慢；先小预算看总体，需要更全再加大。')),
+          h('div', { style: { ...S.muted, fontSize: 11 } }, '同样内容也可由模型通过 MCP 工具 mcp__seeu__index_duplicates 调用。')))
+    }
+
     function MeiyaDialog({ initialDir, db, onClose, onImported }) {
       const [dir, setDir] = useState(initialDir || '');
       const [cases, setCases] = useState([]);
@@ -1857,6 +1911,7 @@ window.__ModuleLoader__.load({
       const [crumbs, setCrumbs] = useState([]);
       const [myosOpen, setMyosOpen] = useState(false);
       const [meiyaOpen, setMeiyaOpen] = useState(false);
+      const [dupOpen, setDupOpen] = useState(false);
 
       // 跨案 badge 需要提前知道数量；失败静默（badge 不显示），不影响主流程。
       const crossInfo = useLoad(() => api('/cross/list', {}), []);
@@ -2418,7 +2473,8 @@ window.__ModuleLoader__.load({
             }, h('option', { value: '1500' }, '短词 1.5 秒'), h('option', { value: '2500' }, '短词 2.5 秒'), h('option', { value: '5000' }, '短词 5 秒'), h('option', { value: '10000' }, '短词 10 秒')),
             scanNote ? h('span', { style: S.muted }, scanNote) : null,
             actionButton('从 MYOS 导入…', () => setMyosOpen(true), { disabled: busy === 'build', title: '从超级取证大师（MYOS）的结果库导入为 SeeU 索引' }),
-            actionButton('从美亚导入…', () => setMeiyaOpen(true), { disabled: busy === 'build', title: '把美亚（DC / 取证大师）案件数据导入当前索引库（与火眼同库）' })),
+            actionButton('从美亚导入…', () => setMeiyaOpen(true), { disabled: busy === 'build', title: '把美亚（DC / 取证大师）案件数据导入当前索引库（与火眼同库）' }),
+            actionButton('跨来源重复…', () => setDupOpen(true), { disabled: !db || busy === 'build', attrs: { 'data-dup-open': '1' }, title: '检查火眼/美亚等来源之间是否重复解析了同一事件（只读，按时间+应用+正文配对）' })),
           progress ? (() => {
             const bp = progress.progress ?? null;
             const tag = bp?.phaseLabel ?? progress.phase ?? '建库';
@@ -2695,6 +2751,7 @@ window.__ModuleLoader__.load({
             setCopyNote(info?.skipped ? '美亚数据未变化，已跳过' : `已导入美亚数据：${info?.records ?? 0} 条记录`);
           },
         }) : null,
+        dupOpen && db ? h(DuplicatesDialog, { db, onClose: () => setDupOpen(false) }) : null,
         myosOpen ? h(MyosDialog, {
           initialDir: dir.trim(),
           onClose: () => setMyosOpen(false),
