@@ -1400,11 +1400,12 @@ asar 自检（`.probe/asar-026-check.mjs`：`@electron/asar.listPackage` 条目�
 ### v0.3.54 回归验证（第 176 轮：链路融合 + 配对精度 + 打包 ESM 修复）
 
 - 打包：`npx electron-builder --win --x64 -c.directories.output=release-0354b`（exit 0，约 13 分钟，无证书跳过签名）。
-- 产物：NSIS `320,278,325 B`（blockmap `333,440 B`）、portable `270,678,390 B`、`app.asar` `564,487,099 B`（**32,990 entries**）、目录版 `release/win-unpacked-0354-real/` 总计 `1,262,940,917 B`。体积比 0.3.53 大 ~200 MB：`plugins/**`、`tools/**`、`resources/forensics/**` 现在同时以「asar 链接 + 真实解包文件」存在（打包态 ESM 合同的代价）。
+- 产物：NSIS `320,278,325 B`（blockmap `333,440 B`）、portable `270,678,390 B`、`app.asar` `564,487,099 B`（**32,990 entries**）、目录版 `release/win-unpacked-0354-real/` 总计 `1,262,940,917 B`。体积只比 0.3.53 多约 82 KB（NSIS +207.6 KB；asar 反而小 2.2 MB，因为解包文件在 asar 里只剩链接）；解包出来的 `plugins/`、`tools/`、`resources/` 合计约 2.5 MB，主要体积仍来自 `node_modules`。
 - asar 自检 `.probe/asar-0354-check.mjs`：`entries 32990`、version `0.3.54`、unpacked 契约 5 项全 true（`plugins/`、`tools/chain-check-run.mjs`、`tools/ges-index/query.mjs`、`resources/forensics/cordis.patch.yml`、skills）。
 - 启动：目录版 `--port 9791` → `ok:true, 6092 ms`；portable `--port 9792` → `ok:true, 41446 ms`。
 - 打包态 m2（4 万条火眼 + 15 条美亚，含注入的重复与冲突各一对）→ **`m2ok:true`**：`chainFusionOk:true`、`dupCount:"2"`、`dupConflictOk:true`、`dupCsvOk:true`、`errors:[]`。
 - 打包态 `settings-check --exe …/win-unpacked-0354-real/SeeUForensicsAgentPlus.exe` → `ok:true`（体检 8 项、`toolsRows:3`、`pulledContextWindow:"32768"`、`warmupOk:true`）。
+- **跨来源配对归一（第 177 轮）**：`normalizeMatchText`（NFKC + 去零宽 + 中文标点折 ASCII + 折叠空白 + 小写）与 `normalizeCompactText`（再去全部空白）用于「同一事件」判定，火眼/美亚/MYOS 之间只差空格、全角标点、大小写的记录不再误报冲突（`tests/dedup.test.mjs` 13 例）。
 - **根因（0.3.54 首次打包暴露）**：dsh 宿主进程用 Node ESM `import()` 加载 overlay 里的 `plugins/seeu-case-index/index.js`。从 asar 内加载 ESM 时读到的是容器字节，报 `SyntaxError: Unexpected identifier ...`；把插件/工具解包后，overlay 的相对路径仍指向 asar 又报 `ERR_MODULE_NOT_FOUND`。最终把 overlay 补丁也解包，并让 `forensicsPatchPath()` 打包态指向 `app.asar.unpacked/resources/forensics/cordis.patch.yml`，相对路径 `../../plugins`、`../../tools` 才落到真实文件。`tests/packaging-unpack.test.mjs` 固化「asarUnpack 必须含 plugins/tools/resources/forensics」。
 - 坑：`release/win-unpacked` 与旧 `release-0354` 目录被上一个 Electron 进程占用（`rm: Device or resource busy`），最终目录版放 `release/win-unpacked-0354-real/`；`@electron/asar` 的 `extractFile` 需要反斜杠路径且无前导分隔符，解包后的文件内容要从 `app.asar.unpacked` 读（asar 内只剩链接占位）。
 

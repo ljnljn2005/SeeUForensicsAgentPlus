@@ -9,7 +9,8 @@ SeeUForensicsAgentPlus 的版本更新记录（新 → 旧）。每个版本的�
 - **链路体检加「跨来源融合」**：`/chain-check` 报告新增第 5 段（来源数 / 重复组 / 冲突组 / 是否扫完），面板链路卡直接显示「融合：来源 2 种 · 重复 1 组 · 冲突 1 组」；MCP `chain_check` 文本同步。
 - **配对精度**：前缀 40 字命中后再用 Dice 系数（≥0.8）判定是否同一事件，模板化消息（同开头、不同编号/链接）不再误报冲突；演示库复制整行（含账号/类别），恢复「1 重复 + 1 冲突」的可复现样本。
 - **导入吞吐**：`tuneForBulkImport()`（内存日志/关 fsync/大页缓存）+ `SEEU_MEIYA_BATCH_ROWS` 可调批量提交 + flush 只更新脏表；合成基准 10 万行 **14,056 → 21,166 行/秒（1.51×）**，batch=1000 时 1.96×；`scripts/bench-meiya-import.mjs` 可复测。
-- 测试 281/281；dev m2 `m2ok:true`、`chainFusionOk:true`。
+- 跨来源配对归一：`normalizeMatchText`/`normalizeCompactText` 把全角、空格、大小写差异视为同一事件，减少假冲突（dedup 测试 13 例）。
+- 测试 286/286；dev m2 `m2ok:true`、`chainFusionOk:true`。
 - **打包修复（0.3.54 回归暴露）**：dsh 宿主用 Node ESM 直接 import 插件/工具，asar 内的 ESM 拿到的是容器字节（`SyntaxError: Unexpected identifier ...`），导致打包态「取证索引」面板不注册（`layout.selectPanel: main panel "seeu-case-index" is not registered`）。修法：`electron-builder.yml` 的 `asarUnpack` 扩到 `plugins/**`、`tools/**`、`resources/forensics/**`，并把 `forensicsPatchPath()` 在打包态指到 `app.asar.unpacked/resources/forensics/cordis.patch.yml`；新增 `tests/packaging-unpack.test.mjs` 固化该契约（测试 282/282）。
 
 ## v0.3.53

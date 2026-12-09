@@ -3328,3 +3328,9 @@ REPORT {"ok":true,"clicked":true,"hasSteps":true,"hasStep1":true,"hasStep3":true
 - **打包 ESM 根因**：asar 内 Node ESM import 读到容器字节 → `SyntaxError`；解包后相对路径仍在 asar → `ERR_MODULE_NOT_FOUND`。终解：`asarUnpack` 加 `plugins/**`、`tools/**`、`resources/forensics/**`，`forensicsPatchPath()` 打包态改指 unpacked overlay；`tests/packaging-unpack.test.mjs` 固化（282/282）。
 - 打包态回归：asar 32,990 条目、unpacked 契约 5 项、目录版 6.1 s / portable 41.4 s、m2 `m2ok:true`/`chainFusionOk:true`/`dupCount:"2"`、settings `ok:true`。
 - 遗留：`release/` 下旧 `win-unpacked*` 被占用需手动清理；打包体积增加约 200 MB（解包副本），后续可评估「仅解包 plugins/tools 的 ESM 入口」以减重。
+
+### 20.205 第 177 轮：跨来源配对归一化（减少假冲突）
+
+- `tools/ges-index/dedup.mjs`：新增 `normalizeMatchText`（NFKC、去零宽、中文标点→ASCII、折叠空白、小写）与 `normalizeCompactText`（再去全部空白）；`sameText` 用于 app/account/category，正文与 `sharesEventBody` 用 `sameBody`（紧凑口径），只有真实内容差异才判冲突。
+- 测试：`tests/dedup.test.mjs` 9→13 例（归一化 5 类格式差异、真实差异仍报冲突、空白差异不影响事件判定）；`npm test` **286/286**、overlay OK。
+- 遗留：候选配对仍按原始前缀（`substr(text,1,40)`）等值查询，若两来源在前 40 字内就有空格/全角差异仍可能漏配；后续可给 record 存归一化前缀列（`text_norm_prefix`）做索引。
