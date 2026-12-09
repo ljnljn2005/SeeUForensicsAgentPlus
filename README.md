@@ -200,6 +200,29 @@
   3. 导入完成后自动扫描并切到新库；批量导入显示「第 i/N 张表 · 已收集 M 条」。
 - **命令行等价**：`npm run myos:import -- cases | materials --case <id> | tables --db <mfs> | import ...`（详见 `tools/myos-index/README.md`）。
 
+## 8.5 美亚（MeiYa）数据导入：与火眼结果同库
+
+火眼（Goldeneyes/ges）的 `data.csv` / `chat.txt` 解析结果写在 `case-index.db`；美亚（DC、取证大师、
+手机取证、应用分析）的案件数据也可以导入**同一个索引库**，两类来源一起检索、统计、导出。
+
+```bash
+npm run meiya:scan -- --scan "E:orensics"                 # 先看看有哪些美亚案件
+npm run meiya:import -- --case "E:orensics61015141300O"   --db "E:orensics\<案件>\.seeu-index\case-index.db"     # 导入（与火眼同一个库）
+npm run meiya:import -- --case ... --db ... --append          # 增量重跑（按记录 ID 去重）
+```
+
+- 识别：案件目录里的 `*.ddb`（DuckDB 业务库）+ `*.taac`（SQLite 应用分析）+ `res/`；
+- 落库：一个美亚案件 = 一条 `evidence`（`type='meiya'`）；一张业务表 = 一个 `artifact`
+  （`virtual_path='meiya://<案件号>/<表名>'`）；一行 = 一条 `record`，`category` 保留
+  即时通讯/通话/通讯录/网站日志/交易/人员/应用分析等业务语义；
+- 同库效果：记录/表/时间线/实体/全文检索/CSV 导出/内置 MCP（`index_search`、`read_table`、
+  `read_record`）对火眼与美亚记录完全一致；
+- 依赖：Python + `duckdb`（`pip install duckdb`，或设置 `SEEU_PYTHON`）；
+- 实现：`tools/meiya-index/`（`detect.mjs` / `dump.py` / `map.mjs` / `import.mjs` / `cli.mjs`），
+  流式 NDJSON + 单事务 5000 行/批，空表自动跳过。
+
+细节与已知限制见 [docs/meiya-import.md](docs/meiya-import.md)。
+
 ## 9. 星睿取证连接器
 
 星睿客户端（WorkBuddy 系）把专家能力做成本机 HTTP MCP 连接器（配置在 `~/.workbuddy/.mcp.json`）。安装并启动星睿后，SeeU 会**按会话预设**自动挂载对应连接器，不需要手动配置：

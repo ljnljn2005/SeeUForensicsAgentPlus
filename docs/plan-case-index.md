@@ -3192,3 +3192,27 @@ REPORT {"ok":true,"clicked":true,"hasSteps":true,"hasStep1":true,"hasStep3":true
 - 分区 5 个：FAT32 500MB、NTFS 700MB、扩展分区内 FAT16 943,685,632 B + NTFS 629,112,832 B。
 - pytsk3 可直接读 raw（`pytsk3.Img_Info(raw)` + `Volume_Info` + `FS_Info(offset=start*512)`），FAT 删除项/LFN 需自写解析（`D:/sc2026-work/fat.py`）。
 - 教训：pytsk3 内置 EWF 支持取决于编译期 libewf（本机无）→ 用 `pyewf` + 自定义 `Img_Info`（`super().__init__()` 不传 type，`read/get_size` 覆盖）桥接；VHD 无内置支持 → 先转 raw 再交给 TSK。
+
+### 20.190 火眼 + 美亚数据同库：美亚导入器
+
+**背景**：用户要求「把火眼和美亚的数据入到同一块库里」。此前索引库只吃火眼 `ges` 的 `data.csv`/`chat.txt`；美亚案件是 `.ddb`（DuckDB，106 张业务表）+ `.taac`（SQLite，应用静态分析）+ `res/`。
+
+**实现**（`tools/meiya-index/`，约 700 行）：
+- `detect.mjs`：`detectMeiyaCase`（`.ddb`→high、`.taac`+`res`→medium）、`scanMeiyaCases`（限深递归）、`caseNumberOf`（14 位案件号）、`categoryOfTable`（业务表→统一分类）。
+- `dump.py`：DuckDB 只读连接逐表 `count` 后流式游标 → NDJSON（`{"t","c","r"}` + `__stats__` 统计），空表跳过；`.taac` 用 `text_factory=utf-8 replace` 避免非 UTF-8 EXIF 列整表失败。
+- `map.mjs`：语义列名候选（时间/正文/应用/账号/发送人/对方/金额/ID），时间归一（秒/毫秒/字符串），无正文列时用短字段拼 `k=v; …`；`category` 保留业务语义、`fields_json` 保留整行。
+- `import.mjs`：`node:sqlite` 单库事务（5000 行/批）、artifact 按 `meiya://<案件号>/<表名>` 幂等、FTS + `extractEntities`、`ingest_log`、`--append` 按 `origin_record_id` 去重、manifest 合并 `sources[]`（kind=meiya）。
+- `cli.mjs` + `package.json`（`meiya:scan` / `meiya:import`），`SEEU_PYTHON` 可指定解释器。
+
+**验证**：
+- `node --test tests/meiya-import.test.mjs` → 9/9（识别/扫描/映射/时间归一/真实 `.ddb` e2e/append 去重/火眼+美亚同库检索融合）。
+- 实机扫描 `E:orensics` 识别 3 个美亚案件（`20261015141300O` high 带 `美亚校赛.ddb`，`20260928103939W`、`20261101150403P` medium）。
+- 真实模板案件导入：8 张 taac 表 14 行 → `records=14`/`entities=1`/`artifacts=8`，2.85 s；`records()` 可直接读到。
+- 同库融合用例：先有火眼记录（`evidence.type='pf'`），导入美亚后 `evidences()` 两条、两类关键词都能 `records({q})` 命中、`facets()` 出现「即时通讯」。
+
+**坑**：
+1. 美亚 `.taac` 的 `raw` 列含非 UTF-8 EXIF 字节，python sqlite3 默认解码抛 `Could not decode to UTF-8` → 必须 `con.text_factory = lambda b: b.decode('utf-8','replace')`；
+2. `node --test tests/` 在 Node 24 会整体失败，必须 `npm test`（脚本内逐个文件跑）；
+3. 首次实现里对每个批次都全表 `update artifact`，改为 5000 行批量提交时一次性更新，避免 O(n²)。
+
+**遗留**：表级并行导出、manifest 指纹（增量判断）、面板「来源」筛选（ges/meiya/myos）、美亚专用统计卡片；未用真实有数据的美亚商业案件跑全量（本机只有空模板 `.ddb` 与 `.taac` 少量行）。

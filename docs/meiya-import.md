@@ -1,0 +1,103 @@
+# 美亚（MeiYa）数据导入：与火眼结果同库
+
+SeeU 的案件索引库（`case-index.db`）原本只吃火眼（Goldeneyes/ges）的 `data.csv` / `chat.txt`
+解析结果。本模块把**美亚系取证软件**（DC、取证大师、手机取证、应用分析等）的案件数据
+导入**同一个索引库**，于是「火眼 + 美亚」的内容可以一起检索、统计、导出，并被子面板与
+内置 MCP 工具直接读取。
+
+## 1. 支持的美亚案件结构
+
+```
+<案件目录>/
+  <案件号>.ddb          DuckDB 业务库（messages_info / call_info / contacts_info /
+                        sms_info / email_info / trade_info / trip_info / web_log_* /
+                        person_info / virtual_id_info / relation / portrait_info …）
+  <案件号>.taac         SQLite：APK 应用静态分析（app_info / apk_activity /
+                        app_permission / malware_score / static_ana_res …）
+  res/ upload/ datasource/   原始文件与解析产物（导入器不复制，只引用路径）
+```
+
+识别规则（`tools/meiya-index/detect.mjs`）：
+
+| 特征 | 置信度 |
+|---|---|
+| 目录内有 `*.ddb` | high |
+| 目录内有 `*.taac` 且存在 `res/` | medium |
+| 目录名为 14 位案件号（`20261015141300O`） | 提示用 |
+
+## 2. 依赖
+
+- Python 3 + `duckdb` 模块（读 `.ddb`）：`pip install duckdb`
+- 默认自动探测 `python` / `python3` / `py`；也可用 `SEEU_PYTHON` 或 `--python` 指定
+
+## 3. 用法
+
+```bash
+# 扫描一个根目录下所有美亚案件（识别 .ddb / .taac）
+npm run meiya:scan -- --scan "E:\forensics"
+
+# 导入一个案件到指定索引库（与火眼索引库是同一个文件即可）
+npm run meiya:import -- --case "E:\forensics\20261015141300O" --db "E:\forensics\案件\.seeu-index\case-index.db"
+
+# 增量重跑（按 origin_record_id 去重，只补新数据）
+npm run meiya:import -- --case "E:\forensics\20261015141300O" --db "...\case-index.db" --append
+
+# 只导部分表 / 每表限量（调试）
+npm run meiya:import -- --case ... --db ... --tables messages_info,call_info --max-rows 1000
+```
+
+导入成功会返回 JSON 摘要：`caseNumber`、`eid`、`tables`（每表行数）、`records`、`entities`、
+`artifacts`、`elapsedMs`、`manifestPath`。
+
+## 4. 落库规则
+
+| 索引库对象 | 美亚来源 |
+|---|---|
+| `evidence` | 一个美亚案件 = 一条证据，`type='meiya'`，`source_path` 指向 `.ddb`，`storage_path` 指向案件目录 |
+| `artifact` | 一张美亚业务表 = 一个检材文件，`virtual_path='meiya://<案件号>/<表名>'`，`kind='meiya'` |
+| `record` | 一行美亚数据 = 一条记录；`app/account/ts/actor/text` 按语义列名自动挑选；`fields_json` 保留整行原始列 |
+| `record_fts` | 记录的 `text` 与 `fields` 文本进 FTS5 trigram，与火眼记录同表 |
+| `entity` | 记录正文里抽出的手机号/邮箱/网址/IP/身份证/银行卡等，与火眼实体同一张表 |
+| `ingest_log` | 每张表一条导入日志（行数、耗时） |
+
+`category` 保留业务语义（`即时通讯`/`通话`/`通讯录`/`网站日志`/`交易`/`人员`/`应用分析`…），
+所以面板的「应用/类别」下拉、时间线、统计、CSV 导出、MCP `index_search`/`read_table`
+对美亚数据与火眼数据一视同仁。
+
+## 5. 效率设计
+
+- `dump.py` 用 DuckDB 流式游标逐行写 NDJSON，内存占用与案件规模无关；
+- 跳过空表（先 `count(*)`，`__stats__` 里记录行数），不产生空 artifact；
+- `import.mjs` 用 `node:sqlite` 事务批量写入，每 5,000 行提交一次；
+- `--append` 只对目标表已存在的 `origin_record_id` 去重，不重扫全库；
+- 表级并发导出留作后续优化（见 §7）。
+
+实测（本机，模板案件）：`.taac` 8 张非空表 14 行 → `records=14`、`entities=1`、
+`artifacts=8`、耗时 2.85 s。
+
+## 6. 测试
+
+`tests/meiya-import.test.mjs`（9 例）：
+
+1. 目录识别（`.ddb` high / `.taac`+`res` medium / 普通目录 null）
+2. 递归扫描多个案件
+3. 案件号解析
+4. 业务表 → 分类映射
+5. 语义列名挑选与时间归一（秒/毫秒/字符串）
+6. 消息表行映射（时间/正文/账号/分类/原始字段）
+7. 无正文列时的摘要拼接、taac 表归入「应用分析」
+8. **真实 `.ddb` 端到端**：用 duckdb 现造 2 张表 3 行 → 导入 → 校验记录数；`--append` 去重后仍 3 条
+9. **同库融合**：先造一条火眼记录，再导入美亚记录 → 两种来源都可被 `records({q})` 检索、
+   `evidences()` 出现两条（`pf` + `meiya`）、`facets()` 里能看到「即时通讯」
+
+```bash
+node --test tests/meiya-import.test.mjs
+```
+
+## 7. 已知限制与后续
+
+- 只识别标准 `.ddb` / `.taac`；美亚加密/自定义容器（如部分手机取证导出的 `.mfs` 变体）不支持；
+- `.taac` 中非 UTF-8 的 `raw`/BLOB 列按 `utf-8, replace` 解码（会得到替换字符）；
+- 记录的时间只有一个 `ts` 字段，多时间列（创建/修改/发生）暂以语义优先级取第一个；
+- 后续优化：按表并行导出、按案件增量指纹（`manifest.sources[].fingerprint`）、
+  面板「来源」筛选（ges / meiya / myos）与美亚专用统计卡片。

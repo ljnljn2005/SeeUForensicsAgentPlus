@@ -2,6 +2,16 @@
 
 SeeUForensicsAgentPlus 的版本更新记录（新 → 旧）。每个版本的产物大小、验证结果与已知限制另见 `docs/packaging.md` 与对应的 GitHub Release。
 
+## 未发布
+
+- **火眼 + 美亚数据同库**：新增 `tools/meiya-index/`（美亚案件识别、DuckDB/SQLite → NDJSON 导出、
+  语义列映射、批量入库、CLI），可把美亚 DC/取证大师/手机取证/应用分析的数据导入**与火眼相同的**
+  `case-index.db`：`evidence.type='meiya'`、`artifact.virtual_path='meiya://<案件号>/<表名>'`、
+  `record.category` 保留业务分类，搜索/统计/表/时间线/实体/导出/MCP 对两类来源一致。
+- 命令：`npm run meiya:scan`、`npm run meiya:import`（支持 `--append` 增量去重、`--tables`、`--max-rows`）。
+- 测试：`tests/meiya-import.test.mjs` 9 例（含真实 `.ddb` 端到端与「火眼 + 美亚同库统一检索」融合用例）。
+- 文档：`docs/meiya-import.md`、README §8.5。
+
 ## v0.3.32
 
 - **内置 MCP 新增第 7 个工具 `read_table`**：读取一张结构化表的明细行（通话、短信、联系人、浏览/搜索记录、Exif、应用列表等），支持按检材（`eid`）、应用、时间范围过滤与 `limit/offset` 分页；每条结果带 `[id …]`，可直接再调 `read_record` 取正文与 `Goldeneyes://` 引用。
