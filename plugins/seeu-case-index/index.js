@@ -19,6 +19,7 @@ import { activityFile, clearActivity, formatActivitySummary, readActivity, recor
 import { runChainCheck } from '../../tools/chain-check-run.mjs';
 import { saveScanBudget, scanBudgetMs, scanBudgetView } from '../../tools/index-scan-budget.mjs';
 import { findCrossSourceDuplicates } from '../../tools/ges-index/dedup.mjs';
+import { findCrossSourceTableDuplicates } from '../../tools/ges-index/dedup-tables.mjs';
 import { ensureTextNorm, hasTextNorm } from '../../tools/ges-index/text-norm.mjs';
 import { listExports, removeExport } from '../../tools/export-dir.mjs';
 
@@ -580,6 +581,11 @@ async function handle(req, res) {
         const limit = Math.min(200, Math.max(1, Number(url.searchParams.get('limit')) || 20));
         const budgetMs = Math.min(60000, Math.max(500, Number(url.searchParams.get('budgetMs')) || 8000));
         return send(res, 200, findCrossSourceDuplicates(db, { limit, budgetMs }));
+      }
+      if (path === '/duplicates/tables') {
+        const limit = Math.min(200, Math.max(1, Number(url.searchParams.get('limit')) || 30));
+        const tolerance = Math.min(0.5, Math.max(0, Number(url.searchParams.get('tolerance')) || 0.02));
+        return send(res, 200, findCrossSourceTableDuplicates(db, { limit, tolerance }));
       }
       if (path === '/export/search.csv') {
         const max = Math.min(50000, Math.max(1, Number(url.searchParams.get('max')) || 20000));

@@ -1429,3 +1429,11 @@ asar 自检（`.probe/asar-026-check.mjs`：`@electron/asar.listPackage` 条目�
 - 导出落盘：`重复冲突清单-seeu-demo-20261210-015112.csv`（BOM=true，两行冲突，差异字段 `account/category/text` 与 `account/text`）。
 - 打包态 `settings-check --exe …/win-unpacked-0353/SeeUForensicsAgentPlus.exe` → `ok:true`（体检 8 项、`toolsRows:3`、`errors:[]`）。
 - 坑：BOM 仍要靠客户端补（`fetch().text()` 吞 BOM）；settings-check 之前先 `taskkill` 掉残留 Electron。
+
+### v0.3.56 回归验证（第 181 轮：表级跨来源重复）
+
+- **产物**：asar `564,487,607 B`（32,992 entries）；NSIS `320,286,636 B`（blockmap `332,843 B`）；便携版 `270,722,538 B`；`win-unpacked-0356` 目录版合计 `1,265,496,064 B`。
+- **asar 自检**：33 项检查全 true（新增 `dedupTablesModule` / `dedupTablesUi` / `mcpDupTables`），`ALL-CHECKS-PASS`；注意 `asar-0356-check.mjs` 的默认 root 仍指向旧目录，跑之前要用 `node .probe/asar-0356-check.mjs <win-unpacked 路径>` 或改脚本里的 root。
+- **启动**：目录版 `verify-launch --port 9604` → `ok:true / elapsedMs:7172`；便携版 `--port 9605 --timeout 240000` → `ok:true / elapsedMs:41623`。
+- **打包态 e2e**：`m2-ui-check`（demo 案）→ `m2ok:true`、`dupDialogOk:true`、`dupCount:"2"`、`dupConflictOk:true`、`dupNormOk:true`、`errors:[]`；`settings-check --exe` → `ok:true`、`envItemCount:8`、`toolsRows:3`、`errors:[]`。
+- **坑（release 目录占用）**：上一版 `release/win-unpacked/resources/app.asar` 被系统句柄占住（进程已退出仍 `Device or resource busy`），删不掉也改不了名。本次把新构建验证放在 `release/win-unpacked-0356`；重启系统后执行 `rm -rf release/win-unpacked release/win-unpacked-0354` 即可清理，不影响产物（exe/portable 已归位 `release/`）。

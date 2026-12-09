@@ -3367,3 +3367,10 @@ REPORT {"ok":true,"clicked":true,"hasSteps":true,"hasStep1":true,"hasStep3":true
 - 测试：`tests/text-norm.test.mjs` 3 例（归一化/补列回填/分片递减），`npm test` 291/291、overlay OK、build OK。
 - 验证：40,017 条旧库分片 2 次完成（40,000+17），`dupNormOk:true`、分组不变；正式 demo 库走「已是最新」分支；dev m2 `m2ok:true`。
 - 坑：`m2-ui-check` 依赖 demo 库的 `manifest.json`（`建库 时间`）与 WhatsApp/Safari 应用；只拷 `case-index.db` 的「切片库」会让 `indexMeta`/`drilledApps` 误报 false —— 验证切片路径时用「复制整案 + 删列」而不是只拷 DB。
+
+### 20.212 表级跨来源重复（artifact 级）
+
+- 记录级配对（dedup.mjs）回答「同一条事件是否被两份报告各记一遍」；本轮补 **表级**：`tools/ges-index/dedup-tables.mjs` 的 `findCrossSourceTableDuplicates(db,{limit,tolerance})` 按 `app|account|category|subcat`（trim+小写）聚合 `artifact`，键出现在 ≥2 个 `evidence.type` 时成组，`max/min ≤ 1+tolerance` 判 `duplicate`，否则 `conflict`（min=0 一律 conflict、ratio=null）。
+- 接入：`GET /duplicates/tables`（limit 默认 30、上限 200；tolerance 0–0.5）；MCP `index_duplicate_tables`（`tests/mcp-server-tools.test.mjs` 工具名数组同步）；面板 `DuplicatesDialog` 新增「表级重复」区（`data-dup-table` 行、`data-dup-tables-note`、空态提示），字段与记录级共用 dialog。
+- 测试 `tests/dedup-tables.test.mjs` 3 例；`npm test` 294/294；asar 自检 33 项、打包态 m2/settings 全绿（见 `docs/packaging.md` v0.3.56）。
+- 坑：① fixture 里同一 `eid` 下多条 artifact 不能共用 `virtual_path`（DDL 唯一约束），路径要带类别/记录数；② 面板渲染时若把 `useEffect` 里的 `data` 当渲染作用域变量会触发 `Cannot access 'data' before initialization`（TDZ），改成渲染函数内重算；③ 打包机 `release/win-unpacked` 句柄占用会让 `rm`/`rename` 都失败，新构建改名 `win-unpacked-0356` 验证即可。

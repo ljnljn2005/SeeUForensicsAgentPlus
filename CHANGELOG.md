@@ -4,12 +4,25 @@ SeeUForensicsAgentPlus 的版本更新记录（新 → 旧）。每个版本的�
 
 ## 未发布
 
+（暂无）
+
+## v0.3.56
+
+### 表级跨来源重复（同一张表被两份报告各解析一遍）
+
+- 新增 `tools/ges-index/dedup-tables.mjs`：按 `app|account|category|subcat` 聚合 artifact，同键出现在 ≥2 个来源时成组；各来源记录总数差异 ≤2% 判 `duplicate`（完整重复解析），否则 `conflict`（覆盖不同）；返回 `{ok,scannedTables,groups,totals,note}`。
+- 插件 `GET /duplicates/tables?db=&limit=&tolerance=`（`limit` 默认 30、`tolerance` 默认 0.02）；MCP 新增第 12 个工具 `index_duplicate_tables`（输出每组来源/表数/记录数）。
+- 面板「跨来源重复」弹窗新增「表级重复」区：每行显示 `重复/冲突` 徽标、表键（应用/账号/类别/子类）与各来源的表数/记录数，空库显示「没有发现跨来源的重复表」。
+- 测试：`tests/dedup-tables.test.mjs` 3 例（duplicate/conflict、单来源不出组、min=0 不判重复）→ `npm test` **294/294**。
+
 ### 旧库升级改成分片推进（大库不再阻塞一次 HTTP）
 
 - `ensureTextNorm(db,{batch,maxRows})` 支持一次只回填 `maxRows` 行并返回 `remaining`；`POST /seeu-index/dedup/ensure-text-norm` 默认每次 40,000 行（1,000–200,000 可调），响应带 `filled/remaining/done/note`。
 - 面板【升级旧库】改为循环调用直到 `remaining=0`，过程中显示「回填中… 已 N 条，剩余 M 条」，升级完自动重扫；842k 记录的大库会分 21 次左右完成，单次 HTTP 仍保持亚秒级。
 - 测试：新增 `tests/text-norm.test.mjs` 3 例（归一化口径、补列回填、`maxRows` 分片递减）；`npm test` **291/291**。
 - 实测：40,017 条旧库（去掉 `text_norm` 列后）分 2 次（40,000 + 17）完成，面板提示「补填 17 条」，升级前后分组数不变（2 组）；正式 demo 库再点一次显示「归一化前缀已是最新」，dev m2 `m2ok:true`。
+
+- **打包（0.3.56）**：asar `564,487,607 B`（32,992 entries）、NSIS `320,286,636 B`、便携版 `270,722,538 B`；目录版启动 7.2 s、便携版 41.6 s；打包态 m2 `m2ok:true`（`dupCount:"2"`、`dupConflictOk:true`、`dupNormOk:true`）与设置页 `ok:true`（体检 8 项、工具路径 3 行）。
 
 ## v0.3.55
 
