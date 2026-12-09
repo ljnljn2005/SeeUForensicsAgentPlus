@@ -3343,3 +3343,11 @@ REPORT {"ok":true,"clicked":true,"hasSteps":true,"hasStep1":true,"hasStep3":true
 - `ensureTextNorm` 兼容最小表：按 `pragma table_info` 决定索引列（有 app/ts 用三元组，否则只索引 text_norm）。
 - 测试：dedup 13 → **15 例**，`npm test` **288/288**、overlay OK、build OK；dev m2（旧 demo 库走回退路径）`m2ok:true`、`dupCount:"2"`、`chainFusionOk:true`。
 - 遗留：① 旧库尚未暴露升级入口（面板按钮/`POST /dedup/ensure-text-norm`），842k 记录回填约需数十秒；② 美亚导入器 tests 需补「写入 text_norm」断言；③ 0.3.55 待打包回归。
+
+### 20.207 第 179 轮：旧库「升级归一化前缀」入口（面板 + 路由）+ e2e
+
+- 插件新增 `POST /seeu-index/dedup/ensure-text-norm`：body `{db}` 或 query 传 `db/caseNumber`，`safeDb()` 校验路径，`new DatabaseSync(dbPath)` 读写打开，执行 `ensureTextNorm(db)`，返回 `{ok,dbPath,hadTextNorm,added,filled,records,ms,note}`；异常统一 500。
+- 面板 `DuplicatesDialog` 新增【升级旧库（补归一化前缀）】按钮（`data-dup-norm-btn`）与说明文字，成功后显示「已补列并回填 N 条（X 秒）」并自动重扫；`data-dup-norm` 挂结果行。
+- e2e `m2-ui-check`：点按钮 → 等回填文案（`dupNormOk`）→ 等重扫后分组数（`dupCountAfterNorm`）。实测演示库（40,017 条、0.3.53 时代建库）`dupNormOk:true`、note「已补列并回填 40017 条（1.1 秒）」、`dupCountAfterNorm:"2"`、`m2ok:true`、`errors:[]`。
+- 坑：e2e 里用 `[^
+]` 写正则被 Python 模板改成真实换行导致 `Invalid regular expression` → 改用 `split(String.fromCharCode(10)).find()` 定位文本行；`resolveDbParam()` 只接受 URLSearchParams，body 里的 `db` 需走 `safeDb()`。

@@ -1552,6 +1552,17 @@ window.__ModuleLoader__.load({
       const [error, setError] = useState('');
       const [note, setNote] = useState('');
       const [exporting, setExporting] = useState(false);
+      const [normBusy, setNormBusy] = useState(false);
+      const [normNote, setNormNote] = useState('');
+      const upgradeNorm = async () => {
+        setNormBusy(true); setNormNote('');
+        try {
+          const body = await post('/dedup/ensure-text-norm', { db });
+          setNormNote(body?.note ?? `已补归一化前缀 ${body?.filled ?? 0} 条`);
+          await run(8000);
+        } catch (e) { setNormNote(String(e.message ?? e)); }
+        finally { setNormBusy(false); }
+      };
       const exportCsv = async () => {
         setExporting(true); setNote('');
         try {
@@ -1614,7 +1625,9 @@ window.__ModuleLoader__.load({
                             '字段不一致：' + (g.differences ?? []).map((d) => d.field).join('、'))]
                         : [])))),
           note ? h('div', { 'data-dup-export-note': '1', style: { ...S.muted, fontSize: 11 } }, note) : null,
+          normNote ? h('div', { 'data-dup-norm': '1', style: { ...S.muted, fontSize: 11, color: C_ACC } }, normNote) : null,
           h('div', { style: S.row },
+            actionButton(normBusy ? '升级中…' : '升级旧库（补归一化前缀）', () => void upgradeNorm(), { disabled: normBusy || loading, attrs: { 'data-dup-norm-btn': '1' }, title: '旧索引库没有归一化前缀列，补列并回填后，前 40 字只差空格/全角的记录也能配上（大库需数十秒）' }),
             actionButton(exporting ? '导出中…' : '导出清单 CSV', () => void exportCsv(), { disabled: exporting || loading || (data?.groups ?? []).length === 0 }),
             actionButton(loading ? '扫描中…' : '重新扫描（8 秒预算）', () => run(8000), { disabled: loading }),
             actionButton('加大预算到 20 秒', () => run(20000), { disabled: loading }),

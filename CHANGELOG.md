@@ -9,6 +9,7 @@ SeeUForensicsAgentPlus 的版本更新记录（新 → 旧）。每个版本的�
 - `record` 新增 `text_norm`（归一化 + 去空白后的前 40 字）与 `idx_record_norm(app, ts, text_norm)`；建库（火眼）与美亚导入都写入该列，跨来源配对用它等值命中 —— 两来源在前 40 字里只差空格/全角标点/大小写也能配上（旧库自动退回 `substr(text,1,40)`）。
 - `tools/ges-index/text-norm.mjs` 抽出归一化工具，并提供 `ensureTextNorm(db)`（补列 + 建索引 + 分批事务回填，旧库可原地升级）。
 - 测试 288/288（dedup 新增「只差格式也能配到」「ensureTextNorm 回填」两例）；dev m2 `m2ok:true`、`dupCount:"2"`、`chainFusionOk:true`。
+- **旧库升级入口**：面板「跨来源重复」对话框新增【升级旧库（补归一化前缀）】，走后端 `POST /seeu-index/dedup/ensure-text-norm`（补列 + 建索引 + 分批事务回填，40,017 条演示库 1.1 秒）；升级后自动重扫，分组数不变；e2e 断言 `dupNormOk`/`dupCountAfterNorm`。
 
 ## v0.3.54
 

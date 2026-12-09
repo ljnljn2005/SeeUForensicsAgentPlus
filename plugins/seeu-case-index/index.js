@@ -3,6 +3,7 @@
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 import { randomUUID } from 'node:crypto';
+import { DatabaseSync } from 'node:sqlite';
 import { buildIndex, IndexBuildError } from '../../tools/ges-index/build.mjs';
 import { describeBuildProgress, findRunningBuild } from '../../tools/ges-index/progress.mjs';
 import { indexSummary } from '../../tools/ges-index/index-meta.mjs';
@@ -18,6 +19,7 @@ import { activityFile, clearActivity, formatActivitySummary, readActivity, recor
 import { runChainCheck } from '../../tools/chain-check-run.mjs';
 import { saveScanBudget, scanBudgetMs, scanBudgetView } from '../../tools/index-scan-budget.mjs';
 import { findCrossSourceDuplicates } from '../../tools/ges-index/dedup.mjs';
+import { ensureTextNorm, hasTextNorm } from '../../tools/ges-index/text-norm.mjs';
 import { listExports, removeExport } from '../../tools/export-dir.mjs';
 
 function pathBase(value) {
@@ -258,6 +260,36 @@ async function handle(req, res) {
       const body = await readBody(req).catch(() => ({}));
       const result = removeExport(process.env, body?.name);
       return send(res, result.ok ? 200 : 400, result);
+    }
+
+    // ---------- 旧库升级：补归一化前缀列（跨来源配对用，842k 记录约几十秒） ----------
+    if (req.method === 'POST' && path === '/dedup/ensure-text-norm') {
+      const body = await readBody(req).catch(() => ({}));
+      let dbPath = '';
+      try {
+        dbPath = body?.db ? safeDb(String(body.db)) : resolveDbParam(url.searchParams);
+      } catch (error) {
+        return send(res, 400, { ok: false, error: String(error?.message ?? error) });
+      }
+      if (!existsSync(dbPath)) return send(res, 404, { ok: false, error: '找不到索引库：' + dbPath });
+      const startedAt = Date.now();
+      let db;
+      try {
+        db = new DatabaseSync(dbPath);
+        const before = hasTextNorm(db);
+        const result = ensureTextNorm(db, { log: () => {} });
+        const counts = db.prepare('select count(*) c from record').get();
+        return send(res, 200, {
+          ok: true, dbPath, hadTextNorm: before, added: result.added, filled: result.filled,
+          records: Number(counts?.c ?? 0), ms: Date.now() - startedAt,
+          note: before ? (result.filled > 0 ? `补填 ${result.filled} 条缺失的归一化前缀` : '归一化前缀已是最新')
+            : `已补列并回填 ${result.filled} 条（${((Date.now() - startedAt) / 1000).toFixed(1)} 秒）`,
+        });
+      } catch (error) {
+        return send(res, 500, { ok: false, error: String(error?.message ?? error) });
+      } finally {
+        try { db?.close(); } catch {}
+      }
     }
 
     if (path === '/scan-budget') {
