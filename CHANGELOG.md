@@ -2,7 +2,7 @@
 
 SeeUForensicsAgentPlus 的版本更新记录（新 → 旧）。每个版本的产物大小、验证结果与已知限制另见 `docs/packaging.md` 与对应的 GitHub Release。
 
-## 未发布
+## v0.3.50
 
 - **火眼 + 美亚数据同库**：新增 `tools/meiya-index/`（美亚案件识别、DuckDB/SQLite → NDJSON 导出、
   语义列映射、批量入库、CLI），可把美亚 DC/取证大师/手机取证/应用分析的数据导入**与火眼相同的**
@@ -12,6 +12,11 @@ SeeUForensicsAgentPlus 的版本更新记录（新 → 旧）。每个版本的�
 - 测试：`tests/meiya-import.test.mjs` 9 例（含真实 `.ddb` 端到端与「火眼 + 美亚同库统一检索」融合用例）。
 - 面板 KPI 新增「来源」分布（`/stats.sources`，标签：火眼·手机全量/手机备份/镜像 · 美亚 · MYOS），案件概览 Markdown 同步增加「数据来源」行；`tools/ges-index/query.mjs` 新增 `SOURCE_LABELS`/`sourceLabel()`。
 - 文档：`docs/meiya-import.md`、README §8.5。
+- 打包：NSIS `320,123,932 B`（blockmap 333,379）、portable `270,654,716 B`、`app.asar` `566,726,958 B`（33,002 entries）；
+  asar 自检 187 项 checks 全 true（新增 `meiyaImporter`、`sourceKpi`）；目录版首启 6,102 ms、便携版 40,423 ms；
+  打包态 `settings-check` → `ok:true`（体检 8 项、工具路径 3 行、浅色主题）；打包版内含美亚导入器，可用
+  `ELECTRON_RUN_AS_NODE=1 SeeUForensicsAgentPlus.exe <app.asar>/tools/meiya-index/cli.mjs --scan` 直接扫描美亚案件。
+- 测试：`npm test` 267/267、`check:overlay` OK、build OK。
 
 ## v0.3.32
 

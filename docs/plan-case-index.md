@@ -3223,3 +3223,11 @@ REPORT {"ok":true,"clicked":true,"hasSteps":true,"hasStep1":true,"hasStep3":true
 - `plugins/seeu-case-index/client.js`：Panel 新增 `sourcesInfo` 状态，切库后取 `/stats.sources`；KPI 增「来源」项（`火眼·手机全量 22777 · 美亚 14`），案件概览 Markdown 增「数据来源」行。
 - 测试：`tests/index-sources.test.mjs` 2 例（标签映射、按来源计数与排序）→ `npm test` **267/267**；`check:overlay` OK、build OK。
 - 实测：美亚模板导入库 `sources` = `[{"type":"meiya","evidences":1,"records":14,"label":"美亚"}]`。
+
+### 20.192 v0.3.50 打包（火眼 + 美亚同库首版）
+
+- 版本 `0.3.50`：`electron-builder --win --x64`（`release-0350` → `release/`），`files` 白名单加 `tools/meiya-index/**`，使打包版内置美亚导入器。
+- 产物：NSIS `320,123,932 B`（blockmap 333,379）、portable `270,654,716 B`、`app.asar` `566,726,958 B`（33,002 entries）。
+- 坑：打包过程中手动 `rm -rf release-0350` 与仍在写的 electron-builder 竞争，导致 `rename electron.exe → SeeUForensicsAgentPlus.exe` ENOENT 与 `7za` 失败；必须先 `Stop-Process` 旧构建进程再删目录、重跑。
+- 验证：asar 187 项 checks 全 true；目录版 6,102 ms / 便携版 40,423 ms；打包态 settings-check ok（体检 8 项）；打包版 `meiya-index/cli.mjs --scan` 用 `ELECTRON_RUN_AS_NODE` 跑通，识别 3 个美亚案件；`npm test` 267/267。
+- 遗留：打包态 m2-ui-check 未跑（本机无火眼索引库），下一轮造演示索引（火眼 + 美亚混合）补面板 UI 回归；美亚导入器暂无 GUI 入口（当前 CLI）。

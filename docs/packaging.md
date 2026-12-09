@@ -1365,3 +1365,13 @@ asar 自检（`.probe/asar-026-check.mjs`：`@electron/asar.listPackage` 条目�
 - 启动：目录版 `34,270 ms`、便携版 `103,933 ms`（首启受杀软扫描影响）。
 - 打包态：`m2-ui-check` → `m2ok:true`（`exportsSortOk:true`、第一行 `big-export-probe.csv`）；`settings-check` → `ok:true`（0.3.49 / 体检 8 项）。
 - 单测：`npm test` 252/252、`check:overlay` OK。
+### v0.3.50 回归验证（第 166 轮：火眼 + 美亚数据同库）
+
+- 产物：NSIS `320,123,932 B`（blockmap 333,379）、portable `270,654,716 B`、`app.asar` `566,726,958 B`（33,002 entries）、win-unpacked 目录（`release/`）。
+- asar 自检 `.probe/asar-0350-check.mjs`：`missing: []`、187 项 checks 全 true（新增 `meiyaImporter`：`tools/meiya-index/{cli,import,map,detect}.mjs` + `dump.py` 在包内；`sourceKpi`：`/stats` + 面板「来源」）。
+- 启动：目录版 `ok:true / 6,102 ms`；便携版 `ok:true / 40,423 ms`（端口 9521/9524）。
+- 打包态：`settings-check --exe` → `ok:true`（体检 8 项、工具路径 3 行、浅色主题、0 errors）；打包版美亚 CLI 实跑：
+  `ELECTRON_RUN_AS_NODE=1 release/win-unpacked/SeeUForensicsAgentPlus.exe ".../resources/app.asar/tools/meiya-index/cli.mjs" --scan "E:/forensics"`
+  → 识别 3 个美亚案件（含 `20261015141300O` 的 `美亚校赛.ddb`）。
+- 单测：`npm test` **267/267**（新增 `tests/meiya-import.test.mjs` 9 例、`tests/index-sources.test.mjs` 2 例）、`check:overlay` OK、build OK。
+- 限制：本机已无火眼索引库（清理时删掉），打包态 `m2-ui-check` 本轮未跑；面板「来源」KPI 由单测与 asar 检查覆盖，下一轮造演示索引补 UI 回归。

@@ -21,6 +21,8 @@ files:
   - plugins/**
   - tools/ges-index/**
   - tools/myos-index/**
+  # 美亚案件导入器（CLI 用；打包态可用 ELECTRON_RUN_AS_NODE 调 cli.mjs）
+  - tools/meiya-index/**
   - tools/lovely-cli/cli.mjs
   - tools/chain-check.mjs
   - tools/chain-check-run.mjs
