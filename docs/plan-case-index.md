@@ -3381,3 +3381,9 @@ REPORT {"ok":true,"clicked":true,"hasSteps":true,"hasStep1":true,"hasStep3":true
 - 接入：`GET /entities/fusion`；MCP `index_entities_fusion`（同时补上 v0.3.56 漏接的 `index_duplicate_tables` 定义与处理分支）；`DuplicatesDialog` 加「表级重复」「跨来源实体」两块（`data-dup-table` / `data-entity-fusion` / `data-*-empty`）。
 - e2e：`m2-ui-check` 新增 `dupTablesOk` / `entityFusionOk`（放在 dup 对话框轮询之后，用 `ev()` 取值）；demo 库注入 1 个跨来源实体 + 1 张同键同数 artifact，实测 `dupTablesOk:true（共 1 组 · 重复 1）`、`entityFusionOk:true（共 1 个）`、`m2ok:true`。
 - 坑：① **`.gitignore` 把 `/tools/`、`/tests/` 排除**（GitHub 仓库只留外壳+插件），所以本轮新模块/测试不会进 git，只能进 asar 与本地回归；② m2 的 CDP 求值助手叫 `ev()` 不是 `js()`，拦截异常后字段会静默 undefined；③ 断言若插在 `for...break` 轮询里会因 `break` 永远不执行，必须放在循环之后。
+
+### 20.214 v0.3.57 打包（实体融合 + 表级重复补齐）
+
+- 打包前把上一轮「实体级跨来源融合」与「补齐的 MCP `index_duplicate_tables` / 弹窗两个分区」一起进包；`npm version 0.3.57`、build、asar-0357 自检（新增 3 项）全绿。
+- 产物与回归见 `docs/packaging.md` 的「v0.3.57 回归验证」；打包态 m2 首次带出**正向数据断言**：注入夹具后 `dupTablesOk:true`（1 组重复）、`entityFusionOk:true`（1 个跨来源实体）。
+- 坑：e2e 的 `m2ok` 表达式新增两个断言后，若断言代码写在 `for…break` 轮询内会永远不执行、字段静默 undefined；`ev()` 才是 m2 的 CDP 求值助手（`js()` 不存在，异常被 `catch {}` 吞掉）。

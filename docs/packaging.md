@@ -1437,3 +1437,11 @@ asar 自检（`.probe/asar-026-check.mjs`：`@electron/asar.listPackage` 条目�
 - **启动**：目录版 `verify-launch --port 9604` → `ok:true / elapsedMs:7172`；便携版 `--port 9605 --timeout 240000` → `ok:true / elapsedMs:41623`。
 - **打包态 e2e**：`m2-ui-check`（demo 案）→ `m2ok:true`、`dupDialogOk:true`、`dupCount:"2"`、`dupConflictOk:true`、`dupNormOk:true`、`errors:[]`；`settings-check --exe` → `ok:true`、`envItemCount:8`、`toolsRows:3`、`errors:[]`。
 - **坑（release 目录占用）**：上一版 `release/win-unpacked/resources/app.asar` 被系统句柄占住（进程已退出仍 `Device or resource busy`），删不掉也改不了名。本次把新构建验证放在 `release/win-unpacked-0356`；重启系统后执行 `rm -rf release/win-unpacked release/win-unpacked-0354` 即可清理，不影响产物（exe/portable 已归位 `release/`）。
+
+### v0.3.57 回归验证（第 183 轮：实体级跨来源融合 + 补齐表级重复链路）
+
+- **产物**：asar `564,487,863 B`（32,993 entries）；NSIS `320,281,394 B`（blockmap `332,276 B`）；便携版 `270,740,855 B`；`release/win-unpacked-0357` 合计 `1,265,508,352 B`。
+- **asar 自检**：`ALL-CHECKS-PASS`（新增 `entityFusionModule` / `entityFusionMcp` / `entityFusionUi`），version `0.3.57`、entries `32,993`。
+- **启动**：目录版 `verify-launch --port 9621` → `ok:true / elapsedMs:22212`；便携版 `--port 9622 --timeout 240000` → `ok:true / elapsedMs:44449`（首启受 AV 扫描影响偏慢，属正常）。
+- **打包态 e2e**：`m2-ui-check`（demo 案 + 注入 1 个跨来源实体、1 张同键表）→ `m2ok:true`、`dupTablesOk:true`（共 1 组 · 重复 1）、`entityFusionOk:true`（共 1 个）、`dupCount:"2"`、`errors:[]`；`settings-check --exe` → `ok:true`、`envItemCount:8`、`toolsRows:3`、`errors:[]`。
+- **坑**：`release/win-unpacked-0354` 的 `app.asar` 仍被系统句柄占用（`Device or resource busy`），本轮未强删；新构建放在 `release/win-unpacked-0357`，重启后统一清理 `release/win-unpacked*` 旧目录即可。

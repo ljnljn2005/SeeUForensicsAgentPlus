@@ -4,12 +4,18 @@ SeeUForensicsAgentPlus 的版本更新记录（新 → 旧）。每个版本的�
 
 ## 未发布
 
+（暂无）
+
+## v0.3.57
+
 ### 实体级跨来源融合（同一对象被多个来源提到）
 
 - 新增 `tools/ges-index/entity-fusion.mjs`：按 `kind + value_norm` 聚合 `entity`，同一实体出现在 ≥2 个来源时成组，列出各来源的提及次数与证据数，作为「互相印证」证据（区别于记录级/表级重复）。
 - 插件 `GET /entities/fusion?db=&kind=&q=&limit=`；MCP 新增 `index_entities_fusion`（并补齐上一版漏接的 `index_duplicate_tables`）。
 - 面板「跨来源重复」弹窗新增两个区：**表级重复**（重复/冲突徽标、各来源表数/记录数）与**跨来源实体**（实体值 → 各来源提及次数）；空数据时显示明确空态。
 - 测试：`tests/entity-fusion.test.mjs` 2 例、`tests/dedup-tables.test.mjs` 3 例 → `npm test` **296/296**；dev m2 在注入夹具后 `m2ok:true`、`dupTablesOk:true`（1 组重复）、`entityFusionOk:true`（1 个实体）。
+
+- **打包（0.3.57）**：asar `564,487,863 B`（32,993 entries）、NSIS `320,281,394 B`、便携版 `270,740,855 B`；目录版启动 22.2 s、便携版 44.4 s；打包态 m2 `m2ok:true`（`dupTablesOk:true` 1 组重复、`entityFusionOk:true` 1 个实体、`dupCount:"2"`）与设置页 `ok:true`。
 
 ## v0.3.56
 
