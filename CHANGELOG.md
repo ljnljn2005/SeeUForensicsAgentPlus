@@ -136,6 +136,12 @@ SeeUForensicsAgentPlus 的版本更新记录（新 → 旧）。每个版本的�
 
 ## 未发布
 
+### 跨来源重复 → 冲突标记（v0.3.53）
+
+- 面板「跨来源重复…」与 MCP `index_duplicates` 现在区分「重复」与「冲突」：前缀一致但正文/账号/类别不一致的组会标记为**冲突**，并列出「字段不一致：text」等差异；汇总行显示「发现 N 组（重复 X · 冲突 Y）」。
+- 演示库注入一对冲突记录，m2 打包态回归断言 `dupCount:2` 与冲突徽标；`tests/dedup.test.mjs` 6 例。
+
+
 
 - **新增 `tools/media-recover.mjs`**（端到端可跑）：`repairPngSize()` 修复被篡改宽高/CRC 的 PNG（IDAT 长度反推真实尺寸并重算 CRC，CRC 覆盖 type+data）；CLI `node tools/media-recover.mjs png --in a.png --out b.png`；`tests/media-recover.test.mjs` 4 例（恒好图片不变、宽高篡改+CRC 错可修复、给定高度反推宽度与不匹配报错、非 PNG 拒绝）。
 - **新增随包技能 `android-media-recover`**：手机图片/文档被破坏或已删除时的恢复套路（修 PNG、按宽高筛文本条图、QQ 缩略图/媒体库/互传记录/双开空间四路回收已删图片）。

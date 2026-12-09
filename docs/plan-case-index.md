@@ -3284,3 +3284,11 @@ REPORT {"ok":true,"clicked":true,"hasSteps":true,"hasStep1":true,"hasStep3":true
 - 打包与回归（v0.3.52）：NSIS `320,069,502`、portable `270,623,307`、asar `566,640,607`（32,981 entries）、目录版 `1,262,853,227`；asar 194 项全 true；启动 33,941 / 50,943 ms；打包态 m2 `m2ok:true`（`dupCount:"1"`）、settings `ok:true`。
 - 坑：① `make-demo-index.mjs` 里 `db.close()` 在美亚导入前执行，注入代码继续用旧句柄会静默失败（catch 吞掉）→ 另开 `new DatabaseSync(dbPath)`；② m2 补丁里把 `[^
 ]` 写进 JS 模板会产生真实换行导致语法错误 → 改用 `String.fromCharCode(10)` 切行；③ 打包后 `app.asar` 尺寸检查需把脚本里 `win-unpacked-035X` 路径同步改到新目录。
+
+### 20.199 跨来源「冲突标记」（v0.3.53 开发）
+
+- `tools/ges-index/dedup.mjs` 改写：配对键从「正文全文」改为「应用 + 时间 + 正文前 40 字」`PREFIX`，逐字段用 `comparePair()` 比对 app/ts/account/category/text；每组带 `kind:'duplicate'|'conflict'`、`differences[{field,driver,target,lengths?}]`，顶层 `duplicates/conflicts` 计数，`note` 改为「发现 N 组（重复 X · 冲突 Y）」；`includeConflicts:false` 可只看纯重复。
+- 面板 `DuplicatesDialog`：组头加 `data-dup-kind` 徽标（重复/冲突），冲突组下面显示「字段不一致：text、account」；`data-dup-diff` 带数量。
+- MCP `index_duplicates`：输出带 `[重复]/[冲突]` 前缀与「（text/account 不一致）」后缀，汇总行「发现 N 组（重复 X · 冲突 Y）」。
+- 演示库：`scripts/make-demo-index.mjs` 注入一对「前缀 40 字相同、尾部与账号不同」的冲突记录；m2 断言 `dupCount:2`、`dupConflictOk`（页面含「冲突」与「字段不一致」）。
+- 测试：`tests/dedup.test.mjs` 6 例（新增前缀冲突、账号冲突两例；fixture 支持 account/category）。坑：测试里的前缀字符串必须**正好 ≥40 字**且共享前 40 字，否则 `substr(text,1,40)` 直接不匹配；m2 等待正则原来写死「组跨来源重复」，note 文案改后需放宽为「发现 N 组」。

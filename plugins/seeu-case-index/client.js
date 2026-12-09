@@ -1589,9 +1589,14 @@ window.__ModuleLoader__.load({
                     ...groups.map((g, i) => h('div', { key: 'dup-' + i, style: { ...S.card, padding: '7px 9px', gap: 4 } },
                       h('div', { style: { ...S.row, gap: 8 } },
                         h('span', { style: { ...S.tag, color: C_ACC } }, String(i + 1)),
+                        h('span', { 'data-dup-kind': g.kind ?? 'duplicate', style: { ...S.tag, color: g.kind === 'conflict' ? C_WARN : C_FG3 } }, g.kind === 'conflict' ? '冲突' : '重复'),
                         h('span', { style: { fontSize: 11.5, color: C_FG2 } }, `${g.key?.ts ?? ''} · ${g.key?.app ?? ''}`),
                         ...(g.sources ?? []).map((s) => h('span', { key: 'dup-src-' + s.type, style: { ...S.tag, color: C_FG3 } }, `${s.label ?? s.type} ${s.count}`))),
-                      h('div', { style: { fontSize: 11.5, color: C_FG3, fontFamily: 'ui-monospace, Consolas, monospace', whiteSpace: 'pre-wrap', wordBreak: 'break-all' } }, String(g.key?.snip ?? ''))))),
+                      h('div', { style: { fontSize: 11.5, color: C_FG3, fontFamily: 'ui-monospace, Consolas, monospace', whiteSpace: 'pre-wrap', wordBreak: 'break-all' } }, String(g.key?.snip ?? '')),
+                      ...((g.differences ?? []).length > 0
+                        ? [h('div', { 'data-dup-diff': String((g.differences ?? []).length), style: { ...S.muted, fontSize: 11, color: C_WARN } },
+                            '字段不一致：' + (g.differences ?? []).map((d) => d.field).join('、'))]
+                        : [])))),
           h('div', { style: S.row },
             actionButton(loading ? '扫描中…' : '重新扫描（8 秒预算）', () => run(8000), { disabled: loading }),
             actionButton('加大预算到 20 秒', () => run(20000), { disabled: loading }),
