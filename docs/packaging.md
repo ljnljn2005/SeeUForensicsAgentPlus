@@ -1397,6 +1397,16 @@ asar 自检（`.probe/asar-026-check.mjs`：`@electron/asar.listPackage` 条目�
 - 打包态 `settings-check --exe …/win-unpacked-0352/SeeUForensicsAgentPlus.exe` → `ok:true`（体检 8 项、`toolsRows:3`、`errors:[]`）。
 - 坑：多开 Electron 后立刻跑 settings-check，mock 网关首次探测可能 8 秒超时（`模型探测超时 8000ms`）——先 `taskkill electron/SeeUForensicsAgentPlus` 再跑即可，一次通过。
 
+### v0.3.55 回归验证（第 179 轮：归一化前缀列 + 旧库升级入口）
+
+- 版本 `0.3.55`（`package.json`/`package-lock.json` 同步 bump；`npm version` 因 lock 版本滞后失效，改用 node 脚本改 lock 顶层与 `packages[""]`）。
+- 产物：NSIS `320,337,685 B`（blockmap `332,564 B`）、portable `270,736,422 B`、`app.asar` `564,603,204 B`（**33,013 entries**）、目录版 `release/win-unpacked-0355/` 总计 `1,263,063,515 B`（`app.asar.unpacked` 312,921,164 B）。
+- asar 自检 `.probe/asar-0355-check.mjs`：`version 0.3.55`、`entries 33013`、`failed []`（新增 `dedupNormRoute`/`dedupNormButton`/`textNormModule`/`recordNormColumn`；同时把脚本里 10 个 0.3.52 时代的失效键（如 `/duplicates/sync`、`data-seeu-dup`）改成当前实现的字符串，之前它们会误报 false）。
+- 启动：目录版 `ok:true, 6117 ms`；便携版 `ok:true, 42743 ms`。
+- 打包态 e2e（`SEEU_UI_EXE` 指向 `win-unpacked-0355`、隔离 home/userData/export）：m2 → `m2ok:true`、`dupCount:"2"`、`dupNormOk:true`、`dupCountAfterNorm:"2"`、`dupCsvOk:true`、`chainFusionOk:true`、`errors:[]`；settings-check `--exe` → `ok:true`、`envItemCount:8`、`toolsRows:3`、`pulledContextWindow:"32768"`、`warmupOk:true`、`lightShell:true`、`errors:[]`。
+- 坑：`release/win-unpacked` 被旧进程占用（`rm: Device or resource busy`、连改名都 `Permission denied`），本次产物先落 `release/win-unpacked-0355/`；`mv 源目录 release/` 在目标已存在时会嵌套成 `release/win-unpacked/win-unpacked`，批量搬产物前先确认目录已清除。
+- 坑：自检脚本把新增 checks 写在 `const { entries, version, ...rest } = checks` 之后，导致新键不进 JSON；需放在解构之前。
+
 ### v0.3.54 回归验证（第 176 轮：链路融合 + 配对精度 + 打包 ESM 修复）
 
 - 打包：`npx electron-builder --win --x64 -c.directories.output=release-0354b`（exit 0，约 13 分钟，无证书跳过签名）。

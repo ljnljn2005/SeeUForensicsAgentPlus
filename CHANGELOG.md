@@ -2,7 +2,7 @@
 
 SeeUForensicsAgentPlus 的版本更新记录（新 → 旧）。每个版本的产物大小、验证结果与已知限制另见 `docs/packaging.md` 与对应的 GitHub Release。
 
-## 未发布
+## v0.3.55
 
 ### 跨来源配对改用归一化前缀列（text_norm）
 
@@ -10,6 +10,7 @@ SeeUForensicsAgentPlus 的版本更新记录（新 → 旧）。每个版本的�
 - `tools/ges-index/text-norm.mjs` 抽出归一化工具，并提供 `ensureTextNorm(db)`（补列 + 建索引 + 分批事务回填，旧库可原地升级）。
 - 测试 288/288（dedup 新增「只差格式也能配到」「ensureTextNorm 回填」两例）；dev m2 `m2ok:true`、`dupCount:"2"`、`chainFusionOk:true`。
 - **旧库升级入口**：面板「跨来源重复」对话框新增【升级旧库（补归一化前缀）】，走后端 `POST /seeu-index/dedup/ensure-text-norm`（补列 + 建索引 + 分批事务回填，40,017 条演示库 1.1 秒）；升级后自动重扫，分组数不变；e2e 断言 `dupNormOk`/`dupCountAfterNorm`。
+- **打包（0.3.55）**：asar `564,603,204 B`（33,013 entries）、NSIS `320,337,685 B`、便携版 `270,736,422 B`；目录版启动 6.1 s、便携版 42.7 s；打包态 m2 `m2ok:true`（含 `dupNormOk:true`、升级后仍 `dupCount:"2"`）与设置页 `ok:true`。
 
 ## v0.3.54
 

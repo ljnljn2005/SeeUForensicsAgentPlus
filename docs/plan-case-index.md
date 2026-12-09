@@ -3351,3 +3351,10 @@ REPORT {"ok":true,"clicked":true,"hasSteps":true,"hasStep1":true,"hasStep3":true
 - e2e `m2-ui-check`：点按钮 → 等回填文案（`dupNormOk`）→ 等重扫后分组数（`dupCountAfterNorm`）。实测演示库（40,017 条、0.3.53 时代建库）`dupNormOk:true`、note「已补列并回填 40017 条（1.1 秒）」、`dupCountAfterNorm:"2"`、`m2ok:true`、`errors:[]`。
 - 坑：e2e 里用 `[^
 ]` 写正则被 Python 模板改成真实换行导致 `Invalid regular expression` → 改用 `split(String.fromCharCode(10)).find()` 定位文本行；`resolveDbParam()` 只接受 URLSearchParams，body 里的 `db` 需走 `safeDb()`。
+
+### 20.208 第 179 轮收尾：v0.3.55 打包与打包态回归
+
+- 产物：NSIS `320,337,685 B`、portable `270,736,422 B`、asar `564,603,204 B`（33,013 entries，比 0.3.54 +116 KB：新增 `text-norm.mjs`、升级按钮与路由）、目录版 `1,263,063,515 B`。
+- asar 自检修复：脚本从 0.3.52 一路复制，10 个键已与实现脱节（`/duplicates/sync`、`/meiya/inspect`、`data-seeu-*`、`crossSource`、`detectCaseDir` 等）→ 改为当前字符串（`/meiya/scan`、`data-dup-open`、`normalizeMatchText`、`detectMeiyaCase`、`口径不同`）；新增 4 个键覆盖本轮功能；并把新增键移到解构之前。
+- 验证：目录版启动 6,117 ms、便携版 42,743 ms；打包态 m2 `m2ok:true`、`dupNormOk:true`、`dupCountAfterNorm:"2"`、`dupCsvOk:true`、`chainFusionOk:true`；settings `ok:true`、体检 8 项、`toolsRows:3`。
+- 遗留：`release/win-unpacked` 旧目录仍被占用无法删除/改名，新产物暂放 `release/win-unpacked-0355/`；下次重启后再合并为 `release/win-unpacked`。
