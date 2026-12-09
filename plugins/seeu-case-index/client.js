@@ -1555,10 +1555,21 @@ window.__ModuleLoader__.load({
       const [normBusy, setNormBusy] = useState(false);
       const [normNote, setNormNote] = useState('');
       const upgradeNorm = async () => {
-        setNormBusy(true); setNormNote('');
+        setNormBusy(true); setNormNote('升级中…');
         try {
-          const body = await post('/dedup/ensure-text-norm', { db });
-          setNormNote(body?.note ?? `已补归一化前缀 ${body?.filled ?? 0} 条`);
+          let total = 0;
+          let note = '';
+          for (let i = 0; i < 400; i += 1) {
+            const body = await post('/dedup/ensure-text-norm', { db, maxRows: 40000 });
+            total += body?.filled ?? 0;
+            note = body?.note ?? '';
+            if (body?.remaining > 0) {
+              setNormNote(`回填中… 已 ${total} 条，剩余 ${body.remaining} 条`);
+              continue;
+            }
+            break;
+          }
+          setNormNote(note || `已补归一化前缀 ${total} 条`);
           await run(8000);
         } catch (e) { setNormNote(String(e.message ?? e)); }
         finally { setNormBusy(false); }

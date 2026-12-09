@@ -277,13 +277,18 @@ async function handle(req, res) {
       try {
         db = new DatabaseSync(dbPath);
         const before = hasTextNorm(db);
-        const result = ensureTextNorm(db, { log: () => {} });
+        const maxRows = Math.min(200000, Math.max(1000, Number(body?.maxRows) || 40000));
+        const result = ensureTextNorm(db, { maxRows, log: () => {} });
         const counts = db.prepare('select count(*) c from record').get();
+        const ms = Date.now() - startedAt;
         return send(res, 200, {
           ok: true, dbPath, hadTextNorm: before, added: result.added, filled: result.filled,
-          records: Number(counts?.c ?? 0), ms: Date.now() - startedAt,
-          note: before ? (result.filled > 0 ? `补填 ${result.filled} 条缺失的归一化前缀` : '归一化前缀已是最新')
-            : `已补列并回填 ${result.filled} 条（${((Date.now() - startedAt) / 1000).toFixed(1)} 秒）`,
+          remaining: result.remaining, done: result.remaining === 0, maxRows,
+          records: Number(counts?.c ?? 0), ms,
+          note: result.remaining > 0
+            ? `本次回填 ${result.filled} 条，还需 ${result.remaining} 条（分片推进中，${ms} ms）`
+            : before ? (result.filled > 0 ? `补填 ${result.filled} 条缺失的归一化前缀` : '归一化前缀已是最新')
+              : `已补列并回填 ${result.filled} 条（${(ms / 1000).toFixed(1)} 秒）`,
         });
       } catch (error) {
         return send(res, 500, { ok: false, error: String(error?.message ?? error) });

@@ -2,6 +2,15 @@
 
 SeeUForensicsAgentPlus 的版本更新记录（新 → 旧）。每个版本的产物大小、验证结果与已知限制另见 `docs/packaging.md` 与对应的 GitHub Release。
 
+## 未发布
+
+### 旧库升级改成分片推进（大库不再阻塞一次 HTTP）
+
+- `ensureTextNorm(db,{batch,maxRows})` 支持一次只回填 `maxRows` 行并返回 `remaining`；`POST /seeu-index/dedup/ensure-text-norm` 默认每次 40,000 行（1,000–200,000 可调），响应带 `filled/remaining/done/note`。
+- 面板【升级旧库】改为循环调用直到 `remaining=0`，过程中显示「回填中… 已 N 条，剩余 M 条」，升级完自动重扫；842k 记录的大库会分 21 次左右完成，单次 HTTP 仍保持亚秒级。
+- 测试：新增 `tests/text-norm.test.mjs` 3 例（归一化口径、补列回填、`maxRows` 分片递减）；`npm test` **291/291**。
+- 实测：40,017 条旧库（去掉 `text_norm` 列后）分 2 次（40,000 + 17）完成，面板提示「补填 17 条」，升级前后分组数不变（2 组）；正式 demo 库再点一次显示「归一化前缀已是最新」，dev m2 `m2ok:true`。
+
 ## v0.3.55
 
 ### 跨来源配对改用归一化前缀列（text_norm）

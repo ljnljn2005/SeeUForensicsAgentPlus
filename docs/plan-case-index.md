@@ -3358,3 +3358,12 @@ REPORT {"ok":true,"clicked":true,"hasSteps":true,"hasStep1":true,"hasStep3":true
 - asar 自检修复：脚本从 0.3.52 一路复制，10 个键已与实现脱节（`/duplicates/sync`、`/meiya/inspect`、`data-seeu-*`、`crossSource`、`detectCaseDir` 等）→ 改为当前字符串（`/meiya/scan`、`data-dup-open`、`normalizeMatchText`、`detectMeiyaCase`、`口径不同`）；新增 4 个键覆盖本轮功能；并把新增键移到解构之前。
 - 验证：目录版启动 6,117 ms、便携版 42,743 ms；打包态 m2 `m2ok:true`、`dupNormOk:true`、`dupCountAfterNorm:"2"`、`dupCsvOk:true`、`chainFusionOk:true`；settings `ok:true`、体检 8 项、`toolsRows:3`。
 - 遗留：`release/win-unpacked` 旧目录仍被占用无法删除/改名，新产物暂放 `release/win-unpacked-0355/`；下次重启后再合并为 `release/win-unpacked`。
+
+### 20.209 第 180 轮：旧库升级分片推进（包大小/HTTP 阻塞治理）
+
+- `ensureTextNorm` 新增 `maxRows`（默认 Infinity）与 `remaining`；循环 `select id,text from record where text_norm is null and id > ? order by id limit ?`，每片一个事务；结束统计 `remaining = count(*) where text_norm is null`。
+- 路由 `POST /dedup/ensure-text-norm`：`maxRows` 默认 40,000（1,000–200,000），返回 `{ok,filled,remaining,done,maxRows,records,ms,note}`，分片提示「本次回填 N 条，还需 M 条（分片推进中，X ms）」。
+- 面板 `upgradeNorm()`：最多 400 次循环，`remaining>0` 时更新进度文案并继续；完成后 `run(8000)` 重扫。
+- 测试：`tests/text-norm.test.mjs` 3 例（归一化/补列回填/分片递减），`npm test` 291/291、overlay OK、build OK。
+- 验证：40,017 条旧库分片 2 次完成（40,000+17），`dupNormOk:true`、分组不变；正式 demo 库走「已是最新」分支；dev m2 `m2ok:true`。
+- 坑：`m2-ui-check` 依赖 demo 库的 `manifest.json`（`建库 时间`）与 WhatsApp/Safari 应用；只拷 `case-index.db` 的「切片库」会让 `indexMeta`/`drilledApps` 误报 false —— 验证切片路径时用「复制整案 + 删列」而不是只拷 DB。
