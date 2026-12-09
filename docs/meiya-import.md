@@ -190,3 +190,11 @@ SEEU_DEV_MULTI=1 SEEU_NO_KILL=1 SEEU_UI_EXE="D:/.../release/win-unpacked/SeeUFor
 
 - 跨来源配对在「前缀 40 字」之后还做一次正文相似度判定（Dice 系数 ≥ 0.8 或短文本是长文本前缀），避免模板化消息（同一个开头、不同编号/链接）被误报成冲突；
 - 链路体检「跨来源融合」段会给出 `来源 N 种 · 重复 X 组 · 冲突 Y 组`，面板链路卡同样显示一行，打包态 m2 断言 `chainFusionOk`。
+
+### 导入吞吐（v0.3.54）
+
+- `tuneForBulkImport(db)`：导入期间 `journal_mode=MEMORY`、`synchronous=OFF`、`temp_store=MEMORY`、`cache_size=-80000`，收尾恢复 `synchronous=NORMAL / journal_mode=DELETE`；`SEEU_MEIYA_SAFE_WRITE=1` 可强制回到安全写入（调试/断电风险场景）。
+- `SEEU_MEIYA_BATCH_ROWS` 可调批量提交行数（默认 5000，最小 500，上限 200000）；批量提交越频繁（如 1000），关闭 fsync 的收益越大。
+- 每次 flush 只更新**本轮写过的表**的 artifact 计数（原先遍历整张 table 清单）。
+- 基准命令：`node scripts/bench-meiya-import.mjs --rows 100000 --batch 5000`（合成数据，只测写入路径）。
+  实测（本机 Windows 11 / node:sqlite）：plain 14,056 行/秒 → tuned **21,166 行/秒（1.51×）**；batch=1000 时 9,457 → 18,528（1.96×）；batch=20000 时 14,736 → 22,350（1.52×）。

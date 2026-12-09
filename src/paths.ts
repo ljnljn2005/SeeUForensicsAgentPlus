@@ -8,6 +8,7 @@
  */
 
 import { app } from 'electron'
+import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { PRODUCT_NAME, WORKSPACE_DIR_NAME } from './brand.js'
 
@@ -39,8 +40,14 @@ export function dshHome(): string {
 
 /** 取证 profile 覆盖层（随应用分发，位于 asar 内）。 */
 export function forensicsPatchPath(): string {
-  return process.env.SEEU_FORENSICS_PATCH
-    ?? join(appRoot(), 'resources', 'forensics', 'cordis.patch.yml')
+  if (process.env.SEEU_FORENSICS_PATCH) return process.env.SEEU_FORENSICS_PATCH
+  // 打包态：overlay 里用相对路径引用 plugins/ 与 tools/，必须指向 app.asar.unpacked
+  // 下的真实文件（asar 内的 Node ESM import 读到的是容器字节，会解析失败）。
+  if (app.isPackaged) {
+    const unpacked = join(process.resourcesPath, 'app.asar.unpacked', 'resources', 'forensics', 'cordis.patch.yml')
+    if (existsSync(unpacked)) return unpacked
+  }
+  return join(appRoot(), 'resources', 'forensics', 'cordis.patch.yml')
 }
 
 /** 默认取证工作区；可用 `SEEU_WORKSPACE` 覆盖。 */

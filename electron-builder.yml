@@ -19,6 +19,7 @@ files:
   # 案件索引 dsh 插件（宿主 + 客户端 bundle）与它依赖的建库/查询模块。
   # 走 overlay 的 insert 行按相对路径加载，所以必须原样进 asar（可被 dsh 直接 import）。
   - plugins/**
+  - tools/**
   - tools/ges-index/**
   - tools/myos-index/**
   # 美亚案件导入器（CLI 用；打包态可用 ELECTRON_RUN_AS_NODE 调 cli.mjs）
@@ -63,6 +64,13 @@ asar: true
 # 需要可执行文件路径），必须解包到 resources/app.asar.unpacked/。
 # 来源：node_modules 内 *.node 扫描结果 + dsh 运行时依赖清单。
 asarUnpack:
+  # dsh 宿主进程在打包态用 Node ESM 直接 import 这些文件；asar 内的 ESM 读取会拿到
+  # 容器字节而不是文件内容（报 `SyntaxError: Unexpected identifier ...`），因此
+  # 插件与它依赖的检索/建库模块、以及 overlay 补丁本身都必须真实落盘到
+  # app.asar.unpacked，overlay 的相对路径才会解析到真实文件。
+  - plugins/**
+  - tools/**
+  - resources/forensics/**
   - tools/seeu-mcp/**
   - tools/export-dir.mjs
   - tools/lovely-cli/cli.mjs

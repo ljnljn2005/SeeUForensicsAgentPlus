@@ -3313,3 +3313,18 @@ REPORT {"ok":true,"clicked":true,"hasSteps":true,"hasStep1":true,"hasStep3":true
 - 配对精度：新增 `commonPrefixLength()` / `sharesEventBody()`——前缀命中后还要求 **Dice 系数 2*公共前缀/(两段长度和) ≥ 0.8**（或短文本是长文本前缀）才算同一事件。原因：模板化消息（「这笔投资款什么时候到账？账号…第 1 条 / 第 120 条」）共享前 40 字但内容完全不同，否则会误报冲突。演示库里原本"重复对"被误判成冲突（复制时丢了 account/category），已改为整行复制。
 - 测试：`tests/dedup.test.mjs` 9 例（新增 sharesEventBody 两例：模板消息不配对、近同文本配对；模板消息集成不误报）；`tests/chain-check.test.mjs` 5 例（新增融合段渲染断言）。
 - m2：`chainFusionOk`（面板融合行必须出现「来源 N 种」「冲突 N 组」）纳入 `m2ok`；dev 实测 `m2ok:true`、`chainFusionOk:true`、融合行「来源 2 种 · 重复 1 组 · 冲突 1 组」。
+
+### 20.203 美亚导入吞吐优化（v0.3.54）
+
+- `tools/meiya-index/import.mjs`：新增 `tuneForBulkImport(db)`（导入期 `journal_mode=MEMORY` + `synchronous=OFF` + `temp_store=MEMORY` + `cache_size=-80000`，结束恢复 NORMAL/DELETE；`SEEU_MEIYA_SAFE_WRITE=1` 跳过）；`BATCH_ROWS` 改读 `SEEU_MEIYA_BATCH_ROWS`（默认 5000，500–200000）；`flush()` 只重算**脏表**（`dirtyTables`），不再每次遍历全部表。
+- 新增 `scripts/bench-meiya-import.mjs`（`createIndexDb()` + 合成 10 万行，比较 plain/tuned 与不同 batch）；实测：plain 14,056 → tuned 21,166 行/秒（1.51×）；batch 1000 时 9,457 → 18,528（1.96×）；batch 20000 时 14,736 → 22,350（1.52×）。
+- 测试：`tests/meiya-import.test.mjs` 10→12 例（tune 生效/恢复、SAFE_WRITE 不动 pragma）；`npm test` 280/280。
+
+### 20.204 第 176 轮：链路体检覆盖融合、配对精度与打包 ESM 修复
+
+- 链路体检第 5 段「跨来源融合」：`fusion{sources,duplicates,conflicts,groups,partial,note}`（预算 1.5 s，失败不影响结论），`formatChainReport()` 与面板链路卡（`data-chain-fusion`）同步；MCP `chain_check` 文本同步。
+- 配对精度：`commonPrefixLength` + `sharesEventBody`（前缀 ≥40 字后 Dice ≥0.8，或短串是长串前缀），模板化消息不再误报；`tests/dedup.test.mjs` 9 例，`tests/chain-check.test.mjs` 5 例。
+- 导入吞吐：`tuneForBulkImport()`、`SEEU_MEIYA_BATCH_ROWS`、只更新脏表；bench 实测 14,056→21,166 行/秒（1.51×）。
+- **打包 ESM 根因**：asar 内 Node ESM import 读到容器字节 → `SyntaxError`；解包后相对路径仍在 asar → `ERR_MODULE_NOT_FOUND`。终解：`asarUnpack` 加 `plugins/**`、`tools/**`、`resources/forensics/**`，`forensicsPatchPath()` 打包态改指 unpacked overlay；`tests/packaging-unpack.test.mjs` 固化（282/282）。
+- 打包态回归：asar 32,990 条目、unpacked 契约 5 项、目录版 6.1 s / portable 41.4 s、m2 `m2ok:true`/`chainFusionOk:true`/`dupCount:"2"`、settings `ok:true`。
+- 遗留：`release/` 下旧 `win-unpacked*` 被占用需手动清理；打包体积增加约 200 MB（解包副本），后续可评估「仅解包 plugins/tools 的 ESM 入口」以减重。
