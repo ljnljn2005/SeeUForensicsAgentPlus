@@ -10,6 +10,7 @@ SeeUForensicsAgentPlus 的版本更新记录（新 → 旧）。每个版本的�
   `record.category` 保留业务分类，搜索/统计/表/时间线/实体/导出/MCP 对两类来源一致。
 - 命令：`npm run meiya:scan`、`npm run meiya:import`（支持 `--append` 增量去重、`--tables`、`--max-rows`）。
 - 测试：`tests/meiya-import.test.mjs` 9 例（含真实 `.ddb` 端到端与「火眼 + 美亚同库统一检索」融合用例）。
+- 面板 KPI 新增「来源」分布（`/stats.sources`，标签：火眼·手机全量/手机备份/镜像 · 美亚 · MYOS），案件概览 Markdown 同步增加「数据来源」行；`tools/ges-index/query.mjs` 新增 `SOURCE_LABELS`/`sourceLabel()`。
 - 文档：`docs/meiya-import.md`、README §8.5。
 
 ## v0.3.32

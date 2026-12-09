@@ -216,7 +216,8 @@ npm run meiya:import -- --case ... --db ... --append          # 增量重跑（�
   （`virtual_path='meiya://<案件号>/<表名>'`）；一行 = 一条 `record`，`category` 保留
   即时通讯/通话/通讯录/网站日志/交易/人员/应用分析等业务语义；
 - 同库效果：记录/表/时间线/实体/全文检索/CSV 导出/内置 MCP（`index_search`、`read_table`、
-  `read_record`）对火眼与美亚记录完全一致；
+  `read_record`）对火眼与美亚记录完全一致；面板 KPI 新增「来源」一栏（如 `火眼·手机全量 22777 · 美亚 14`），
+  案件概览 Markdown 里也会带「数据来源」一行；
 - 依赖：Python + `duckdb`（`pip install duckdb`，或设置 `SEEU_PYTHON`）；
 - 实现：`tools/meiya-index/`（`detect.mjs` / `dump.py` / `map.mjs` / `import.mjs` / `cli.mjs`），
   流式 NDJSON + 单事务 5000 行/批，空表自动跳过。

@@ -3216,3 +3216,10 @@ REPORT {"ok":true,"clicked":true,"hasSteps":true,"hasStep1":true,"hasStep3":true
 3. 首次实现里对每个批次都全表 `update artifact`，改为 5000 行批量提交时一次性更新，避免 O(n²)。
 
 **遗留**：表级并行导出、manifest 指纹（增量判断）、面板「来源」筛选（ges/meiya/myos）、美亚专用统计卡片；未用真实有数据的美亚商业案件跑全量（本机只有空模板 `.ddb` 与 `.taac` 少量行）。
+
+### 20.191 索引来源统计与面板「来源」KPI
+
+- `tools/ges-index/query.mjs`：新增 `SOURCE_LABELS`（pf=火眼·手机全量、backup=火眼·手机备份、image=火眼·镜像、meiya=美亚、myos=MYOS…）、`sourceLabel()`；`statsOf()` 返回 `sources:[{type,evidences,records,label}]`（`evidence left join record 计数`，按记录数倒序）。
+- `plugins/seeu-case-index/client.js`：Panel 新增 `sourcesInfo` 状态，切库后取 `/stats.sources`；KPI 增「来源」项（`火眼·手机全量 22777 · 美亚 14`），案件概览 Markdown 增「数据来源」行。
+- 测试：`tests/index-sources.test.mjs` 2 例（标签映射、按来源计数与排序）→ `npm test` **267/267**；`check:overlay` OK、build OK。
+- 实测：美亚模板导入库 `sources` = `[{"type":"meiya","evidences":1,"records":14,"label":"美亚"}]`。

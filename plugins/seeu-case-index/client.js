@@ -1586,6 +1586,14 @@ window.__ModuleLoader__.load({
       const [srcFilter, setSrcFilter] = useState('all');
       const [chain, setChain] = useState(null);
       const [db, setDb] = useState(null);
+      const [sourcesInfo, setSourcesInfo] = useState(null);
+      // 来源分布（火眼 / 美亚 / MYOS）：每次切库后取一次 /stats，用于 KPI 与概览。
+      useEffect(() => {
+        if (!db) { setSourcesInfo(null); return undefined; }
+        let alive = true;
+        api('/stats', { db }).then((data) => { if (alive) setSourcesInfo(Array.isArray(data?.sources) ? data.sources : null) }).catch(() => { if (alive) setSourcesInfo(null) });
+        return () => { alive = false; };
+      }, [db]);
       const [node, setNode] = useState('root');
       const [view, setView] = useState(null);
       // 记住上次停留的标签页，重启/刷新面板不用每次重选
@@ -2060,6 +2068,10 @@ window.__ModuleLoader__.load({
       const rangeText = view?.timeRange
         ? String(view.timeRange.f ?? '…').slice(0, 10) + ' ~ ' + String(view.timeRange.t ?? '…').slice(0, 10)
         : '';
+      const sourcesText = (sourcesInfo ?? [])
+        .filter((item) => Number(item.records) > 0)
+        .map((item) => `${item.label} ${item.records}`)
+        .join(' · ');
       const kpiItems = db ? [
         { label: '案件', value: activeIndex?.caseName ?? view?.name ?? caseNameOf(db), text: true },
         { label: '检材', value: String(rootTotals?.evidences ?? '—') },
@@ -2068,6 +2080,7 @@ window.__ModuleLoader__.load({
         { label: '库大小', value: activeIndex ? fmtBytes(activeIndex.sizeBytes ?? 0) : '—' },
         { label: '生成时间', value: activeIndex?.builtAt ? fmtTime(activeIndex.builtAt) : '—', text: true },
         ...(rangeText ? [{ label: '时间范围', value: rangeText, text: true }] : []),
+        ...(sourcesText ? [{ label: '来源', value: sourcesText, text: true }] : []),
       ] : null;
       // 案件概览：给研判报告/交接用的 Markdown 抬头（检材清单 + 规模 + 索引信息）
       const copyOverview = async () => {
@@ -2088,6 +2101,7 @@ window.__ModuleLoader__.load({
           lines.push(`- 生成时间：${activeIndex?.builtAt ? fmtTime(activeIndex.builtAt) : '—'}（schema v${view?.schemaVersion ?? '?'}）`)
           lines.push(`- 规模：检材 ${rootTotals?.evidences ?? evs.length} 个 · 记录 ${rootTotals?.records ?? '—'} 条 · 实体 ${rootTotals?.entities ?? '—'} 个 · 库 ${activeIndex ? fmtBytes(activeIndex.sizeBytes ?? 0) : '—'}`)
           if (rangeText) lines.push(`- 数据时间范围：${rangeText}`)
+          if (sourcesText) lines.push(`- 数据来源：${sourcesText}`)
           lines.push('')
           lines.push('| 检材 | 名称 | 持有人 | 平台 | 记录数 | 备注 |')
           lines.push('| --- | --- | --- | --- | --- | --- |')
