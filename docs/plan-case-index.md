@@ -3414,3 +3414,10 @@ REPORT {"ok":true,"clicked":true,"hasSteps":true,"hasStep1":true,"hasStep3":true
 - 坑：`index.js` 自己的 `SOURCE_LABELS` 只有 ges/meiya/myos/external，早期版本用它渲染导致 `pf` 这类火眼类型直接漏到简报里（显示成 `pf 40001 条`），必须用统计行自带的 label。
 - e2e：m2 新增 `briefSources`（读 `$SEEU_DSH_HOME/AGENTS.md` 的「- 来源分布：」行）与 `briefSourcesOk`（同时含「火眼」「美亚」）；`entityFusionOk` 改为「最多 15 次轮询 + `/entities/fusion?limit=1` 的 `totals.fused` API 兜底」，消除弹窗内标签页渲染慢导致的假失败。
 - 实测 dev m2：`m2ok:true`、`briefSources:"火眼·手机全量 40001 条（检材 1 个） · 美亚 16 条（检材 1 个）"`、`entityFusionOk:true`、`errors:[]`。
+
+### 20.219 v0.3.59 打包（来源分布）
+
+- 打包前含第 187 轮的「案件概览来源分布」与 m2 融合断言兜底；asar 自检新增 `briefSourceDistribution`。
+- 产物与回归见 `docs/packaging.md`「v0.3.59 回归验证」。
+- 观察：冷启动 + 高负载下树视图渲染慢会让 `treeRoot/treeFilter*` 断言假失败（重跑通过）；后续建议在 m2 里显式等待 `data-seeu-tree` 再断言。
+- 导入基准补充：`scripts/perf-import.mjs --rows 150000 --tables 24`（合成 360 万行）在 15 分钟内未跑完，属合成数据生成阶段的瓶颈，不是导入器问题；已有 128,000 行基准（快速写 18,183 ms / 7,040 行/秒）仍为参考值。

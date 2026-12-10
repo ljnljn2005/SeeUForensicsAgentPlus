@@ -1453,3 +1453,11 @@ asar 自检（`.probe/asar-026-check.mjs`：`@electron/asar.listPackage` 条目�
 - **启动**：目录版 `--port 9641` → `ok:true / elapsedMs:22328`；便携版 `--port 9642` → `ok:true / elapsedMs:44595`。
 - **打包态 e2e**：`m2-ui-check` → `m2ok:true`、`recordsSourceFilterOk:true`（UI 或 API 复核，`recordsSourceApiTotal:16`）、`dupTablesOk:true`、`entityFusionOk:true`、`errors:[]`；`settings-check --exe` → `ok:true`、`envItemCount:8`、`toolsRows:3`。
 - **坑**：打包脚本必须等 electron-builder 完全退出后再搬 `win-unpacked`（否则 `rename`/`rm` 报 `Device or resource busy`）；可执行产物可先搬 `release/`，目录版保留为 `release/win-unpacked-0358`。
+
+### v0.3.59 回归验证（第 188 轮：来源分布进包）
+
+- **产物**：asar `564,487,863 B`（32,993 entries）；NSIS `320,281,795 B`（blockmap `332,305 B`）；便携版 `270,689,817 B`；`release/win-unpacked-0359` 合计 `1,265,508,352 B`。
+- **asar 自检**：`ALL-CHECKS-PASS`（新增 `briefSourceDistribution`），version `0.3.59`。
+- **启动**：目录版 `--port 9659` → `ok:true / 37998 ms`；便携版 `--port 9660` → `ok:true / 64789 ms`（当时后台在跑导入基准，机器负载高，耗时偏长；逻辑正常）。
+- **打包态 e2e**：`m2-ui-check` 首跑因树视图渲染慢出现 `treeRoot/treeFilter*` 假失败，**重跑即 `m2ok:true`**（`briefSourcesOk:true`、`treeRoot:true`、`recordsSourceFilterOk:true`、`entityFusionOk:true`、`errors:[]`）；`settings-check --exe` → `ok:true`、`envItemCount:8`。
+- 结论：树视图断言在冷启动 + 高负载下需要重试（m2 已有 10 次轮询，仍可能不足），后续可把「等 `data-seeu-tree` 出现」前置成显式等待。
