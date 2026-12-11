@@ -2173,15 +2173,16 @@ window.__ModuleLoader__.load({
         if (String(filters.from ?? '').trim()) extra.from = String(filters.from).trim();
         if (String(filters.to ?? '').trim()) extra.to = String(filters.to).trim();
         const mine = ++searchSeq.current;
+        const pendingDb = db;
+        const params = { db, q: query.trim(), limit: 20, ...extra };
         try {
-          const params = { db, q: query.trim(), limit: 20, ...extra };
           const budget = Number(budgetOverride) > 0 ? Number(budgetOverride) : searchBudget;
           if (budget > 0) params.scanBudgetMs = Math.min(30000, budget);
           if (wantOffset > 0) params.offset = wantOffset;
           if (Number(resumeFrom) > 0) params.scanFromId = Math.floor(Number(resumeFrom));
           const data = await api('/search', params);
           // 切案后把在途结果丢弃：只有「发起请求时的库 == 当前库」才写回。
-          if (mine === searchSeq.current && dbRef.current === params.db) {
+          if (mine === searchSeq.current && dbRef.current === pendingDb) {
             if (Number(resumeFrom) > 0) scanSeen.current += Number(data.scanned) || 0;
             else scanSeen.current = Number(data.scanned) || 0;
             scanCursor.current = Number(data.scanNextId) || 0;
@@ -2189,7 +2190,8 @@ window.__ModuleLoader__.load({
           }
         }
         catch (e) {
-          if (mine === searchSeq.current && dbRef.current === params.db) setError(String(e.message ?? e));
+          // 这里只能用 pendingDb：params 已随 try 作用域结束，引用它会抛 ReferenceError 掩盖真实错误。
+          if (mine === searchSeq.current && dbRef.current === pendingDb) setError(String(e.message ?? e));
         }
         finally { setBusy(''); }
       }, [db, query, filters, searchBudget]);
@@ -2346,9 +2348,13 @@ window.__ModuleLoader__.load({
         const useDb = targetDb ?? db;
         if (!useDb || recordId === null || recordId === undefined) return;
         setBusy('cite');
-        try { setDetail(await api('/cite', { db: useDb, id: recordId })); }
-        catch (e) { setError(String(e.message ?? e)); }
-        finally { setBusy(''); }
+        try {
+          const cite = await api('/cite', { db: useDb, id: recordId });
+          // 迟到的引用响应：期间若已切案，不能把上一个案件的引用显示在当前案件页面。
+          if (dbRef.current === useDb) setDetail(cite);
+        } catch (e) {
+          if (dbRef.current === useDb) setError(String(e.message ?? e));
+        } finally { setBusy(''); }
       }, [db]);
 
       // 跨案视图在“该案索引不在本机”时，直接用跨案库字段拼出同样式的引用详情。

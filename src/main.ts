@@ -1011,15 +1011,21 @@ function assertShellSender(event: Electron.IpcMainInvokeEvent | Electron.IpcMain
     const probe = localModelProbeState ?? null
     // 只有设置窗口需要编辑 apiKey；主窗口（甚至渲染页里的任何脚本）拿到的配置一律去掉密钥。
     const isSettings = settingsWindow !== undefined && !settingsWindow.isDestroyed() && event.sender.id === settingsWindow.webContents.id
+    const redactConfig = (config: Record<string, unknown> | undefined) => {
+      if (!config) return config
+      const { apiKey, ...rest } = config
+      return { ...rest, hasApiKey: Boolean(apiKey) }
+    }
     const redact = (v: typeof view) => {
       if (isSettings || !v.config) return v
-      const { apiKey, ...rest } = v.config as Record<string, unknown>
-      return { ...v, config: { ...rest, hasApiKey: Boolean(apiKey) } }
+      return { ...v, config: redactConfig(v.config as Record<string, unknown>) }
     }
     if (view.exists) return { ...redact(view), probe }
     try {
       const inline = readLocalModelConfig()
-      return inline === undefined ? { ...view, probe } : { ...view, config: inline, probe }
+      if (inline === undefined) return { ...view, probe }
+      // P1-4：SEEU_LOCAL_MODEL_JSON 注入分支同样会带 apiKey，主窗口只能拿到剥离后的副本。
+      return { ...view, config: isSettings ? inline : redactConfig(inline as Record<string, unknown>), probe }
     } catch {
       return { ...view, probe }
     }

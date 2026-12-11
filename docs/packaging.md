@@ -1488,3 +1488,13 @@ asar 自检（`.probe/asar-026-check.mjs`：`@electron/asar.listPackage` 条目�
 - 打包态面板：`m2ok:true`、`recordsSourceFilterOk:true`（16 行）、`entityFusionOk:true`、`dupTablesOk:true`、`errors:[]`。
 - 打包态设置页：`ok:true`、体检 8 项（7 正常 · 1 注意 · 0 不可用）、工具路径 3 行、`errors:[]`。
 - 教训：**验收目录包（手工同步）不能代表 EXE**；`npm version` 之后必须先 `node scripts/build.mjs` 再打包，打包完成后要解 EXE 核对 `app.asar.unpacked` 内的插件/工具文件。
+
+### v0.3.62 回归验证
+
+- 版本 0.3.62，`npm test` **329/329**（新增 finalize 绑定 2 例、审查静态回归 6 例、原子发布回滚 1 例），`check:overlay` OK、`build` OK。
+- 打包：`npx electron-builder --win --x64 -c.directories.output=release-0362`（约 16 分钟，未签名）。
+- 产物：NSIS `320,288,094 B`（blockmap `332,234 B`）、portable `270,731,738 B`、`app.asar` `564,490,580 B`（32993 entries）、`win-unpacked` `1,262,988,630 B`。
+- asar 自检（`release/win-unpacked-0362`）：`ALL-CHECKS-PASS`；新增 `publishOrder / caseBindingLoop / finalizeBinding / citeStaleGuard / searchErrorMask / apiKeyEnvRedact`；`caseSwitchGuard` 的匹配从 `params.db` 改为 `pendingDb`。
+- **产物内核对**：两个 EXE 解 `$PLUGINSDIR/app-64.7z` → `payload/resources`，确认 `build.mjs` 的 `assertCaseStillBound`/`leavesSinceBindingCheck`/`boundCid`、发布顺序（rename 在写清单前）、`client.js` 的 `pendingDb`/`dbRef.current === useDb`、asar 内 `redactConfig` 全部命中。
+- 启动：目录版 `ok / 45,573 ms`（端口 9531）、便携版 `ok / 65,309 ms`（端口 9532）。
+- 打包态面板：`m2ok:true`、`recordsSourceFilterOk:true`、`entityFusionOk:true`、`dupTablesOk:true`、`errors:[]`；打包态设置页 `ok:true`、体检 8 项、工具路径 3 行、`errors:[]`。

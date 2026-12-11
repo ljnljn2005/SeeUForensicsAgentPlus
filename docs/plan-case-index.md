@@ -3449,3 +3449,11 @@ REPORT {"ok":true,"clicked":true,"hasSteps":true,"hasStep1":true,"hasStep3":true
 - CI：私有组件包步骤 + `docs/private-build.md`。
 - 验证：320/320、asar ALL-CHECKS-PASS、两个 EXE 解包核对全部命中、打包态 m2/settings 绿。
 - 坑：① 只看 `win-unpacked` 会漏「EXE 里是不是旧文件」，必须解 `app-64.7z` 核对 `app.asar.unpacked`；② `.probe/asar-036x` 自检脚本引用了不存在的 `queryJs` 变量（应为 `read('tools/ges-index/query.mjs')`）；③ 便携版首启 218 s 属杀软扫描（第二次正常）。
+
+### 20.223 第三轮审查 P1 收口（v0.3.62）
+
+- 建库：`ingest_log` 在关库前读取；`bindingLost`/`leavesSinceBindingCheck`/`assertCaseStillBound()` 每 25 叶复核 + 发布前复核；句柄前缀必须 `Goldeneyes://<cid>`；`--finalize` 从 `meta` 读 `cid`/`case_number` 并核对句柄与当前活动案件。
+- 发布：`atomicPublish` 顺序改为「备份 → 换库 → 写清单」，失败回滚数据库与清单。
+- 面板：`showCite` 用 `dbRef.current === useDb` 守卫迟到响应；检索 `catch` 用 `pendingDb`（修 ReferenceError 掩盖）；`SEEU_LOCAL_MODEL_JSON` 分支 `redactConfig`。
+- 测试：329/329（finalize-binding 2、review-p1-regressions 6、build-publish-gate 7）。
+- 坑：① 静态回归测试只能用源码串顺序断言（无火眼环境跑不了完整 build）；② `finalize` 在有/无活动案件两种环境都要能跑——活动案件不可达时只做句柄校验；③ asar 自检里的 `caseSwitchGuard` 必须同步改成 `pendingDb`。

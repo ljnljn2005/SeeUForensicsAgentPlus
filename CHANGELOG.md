@@ -11,6 +11,34 @@ SeeUForensicsAgentPlus 的版本更新记录（新 → 旧）。每个版本的�
 - 启动：目录版 `6,099 ms`、便携版 `63,201 ms`。
 - 打包态：`m2-ui-check` → `m2ok:true`、`recordsSourceFilterOk:true`（界面 16 行）、`entityFusionOk:true`、`dupTablesOk:true`、`errors:[]`；`settings-check` → `ok:true`（体检 8 项、工具路径 3 行、预热/浅色正常）。
 
+## v0.3.62（2026-12-11）
+
+第三轮审查（v0.3.61 复查）四项 P1 的修复。
+
+### 建库可靠性
+
+- **普通建库收尾**：`ingest_log` 的读取移到 `db.close()` 之前（此前关库后再查会 `database is not open`，普通建库只剩半成品，只有单独 `--finalize` 能成功）。
+- **建库任务绑定案件**：建库开始时记录 `cid`/案件号，每 25 个叶子复核一次活动案件、发布前再复核一次；所有溯源句柄必须属于该 cid（`Goldeneyes://<cid>/…`），否则 `E_CASE_MISMATCH` 中止、正式库不动。
+- **`--finalize` 同样绑定案件**：从半成品 `meta` 读回绑定的 cid/案件号，核对引用句柄归属；火眼有活动案件时还要求与半成品一致；manifest 的 `case` 用绑定值回填。
+- **原子发布顺序**：改为「备份旧库/旧清单 → 换库 → 最后写清单」，任一环节失败都会把旧数据库与旧清单成对恢复（此前先写清单，换库失败会留下「旧库 + 新清单」）。
+
+### 面板与密钥
+
+- 迟到的 `/cite` 响应只有在 `dbRef.current === 发起时的库` 时才写入详情（切案后不会再在 B 页面显示 A 的引用），失败提示同样按库校验。
+- 检索失败不再被 `ReferenceError` 掩盖：`catch` 块改用请求前捕获的 `pendingDb`（`params` 已随 `try` 作用域结束）。
+- `SEEU_LOCAL_MODEL_JSON` 注入分支对主窗口同样剥离 `apiKey`（返回 `hasApiKey`），与文件配置分支一致。
+
+### 测试
+
+- 新增 `tests/finalize-binding.test.mjs`（2 例：绑定一致可发布、混入别案句柄拒绝且不生成正式库）、`tests/review-p1-regressions.test.mjs`（6 例静态回归：读日志先于关库、建库周期复核、finalize 绑定、引用迟到守卫、检索错误不再被掩盖、env 分支脱敏）、`tests/build-publish-gate.test.mjs` +1 例（换库失败回滚旧库与旧清单）；合计 **329/329**。
+
+### 打包与回归（同源重打 + 产物内核对）
+
+- 产物：NSIS `320,288,094 B`、portable `270,731,738 B`、blockmap `332,234 B`、asar `564,490,580 B`（32993 entries）、win-unpacked `1,262,988,630 B`。
+- **两个 EXE 解包核对**：`tools/ges-index/build.mjs` 含 `assertCaseStillBound`/`leavesSinceBindingCheck`/`boundCid` 且「换库语句在写清单之前」；`plugins/…/client.js` 含 `pendingDb` 与 `dbRef.current === useDb`；asar 内 `redactConfig` 存在。
+- 启动：目录版 **ok / 45,573 ms**、便携版 **ok / 65,309 ms**（首次解包 + 扫描）。
+- 打包态面板：`m2ok:true`、`recordsSourceFilterOk:true`、`entityFusionOk:true`、`dupTablesOk:true`、`errors:[]`；打包态设置页 `ok:true`（体检 8 项、工具路径 3 行、`errors:[]`）。
+
 ## v0.3.61（2026-12-11）
 
 第二轮审查（v0.3.60 复查）六项 P1 的收口；两个 EXE 与验收用的目录包来自同一份源码，并做了产物内文件核对。
