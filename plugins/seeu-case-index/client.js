@@ -550,7 +550,13 @@ window.__ModuleLoader__.load({
             value: draft.eid ?? '',
             disabled: !db,
             title: '按检材筛选：下拉里就是火眼的检材名称',
-            onChange: (e) => setDraft((d) => ({ ...d, eid: e.target.value })),
+            'data-records-eid': '1',
+            onChange: (e) => {
+              const value = e.target.value;
+              setDraft((d) => ({ ...d, eid: value }));
+              setApplied((a) => ({ ...a, eid: value }));
+              setOffset(0);
+            },
             onKeyDown: (e) => { if (e.key === 'Enter') apply(); },
           },
             h('option', { value: '' }, '全部检材'),
@@ -560,7 +566,13 @@ window.__ModuleLoader__.load({
             value: draft.app ?? '',
             disabled: !db,
             title: '按应用筛选：下拉里是索引里出现过的应用（带记录数）',
-            onChange: (e) => setDraft((d) => ({ ...d, app: e.target.value })),
+            'data-records-app': '1',
+            onChange: (e) => {
+              const value = e.target.value;
+              setDraft((d) => ({ ...d, app: value }));
+              setApplied((a) => ({ ...a, app: value }));
+              setOffset(0);
+            },
             onKeyDown: (e) => { if (e.key === 'Enter') apply(); },
           },
             h('option', { value: '' }, '全部应用'),
@@ -570,7 +582,13 @@ window.__ModuleLoader__.load({
             value: draft.category ?? '',
             disabled: !db,
             title: '按类别筛选：下拉里是索引里出现过的类别（带记录数）',
-            onChange: (e) => setDraft((d) => ({ ...d, category: e.target.value })),
+            'data-records-category': '1',
+            onChange: (e) => {
+              const value = e.target.value;
+              setDraft((d) => ({ ...d, category: value }));
+              setApplied((a) => ({ ...a, category: value }));
+              setOffset(0);
+            },
             onKeyDown: (e) => { if (e.key === 'Enter') apply(); },
           },
             h('option', { value: '' }, '全部类别'),
@@ -581,7 +599,13 @@ window.__ModuleLoader__.load({
             disabled: !db,
             title: '按来源筛选：火眼建库 / 美亚导入 / MYOS 导入 / 外部目录',
             'data-records-source': '1',
-            onChange: (e) => setDraft((d) => ({ ...d, source: e.target.value })),
+            // 来源是人一眼就能定的维度：选完即生效（不用再点「查询」），也避免 e2e 依赖按钮定位。
+            onChange: (e) => {
+              const value = e.target.value;
+              setDraft((d) => ({ ...d, source: value }));
+              setApplied((a) => ({ ...a, source: value }));
+              setOffset(0);
+            },
             onKeyDown: (e) => { if (e.key === 'Enter') apply(); },
           },
             h('option', { value: '' }, '全部来源'),
@@ -616,6 +640,7 @@ window.__ModuleLoader__.load({
           h('div', { className: 'seeu-rows seeu-scroll', style: { display: 'flex', flexDirection: 'column', maxHeight: 420, overflow: 'auto' } },
             rows.map((r) => h('div', {
               key: r.id,
+              'data-records-row': String(r.id),
               className: 'seeu-row is-clickable',
               style: { display: 'flex', alignItems: 'baseline', gap: 8, minHeight: 30, padding: '5px 8px', borderBottom: '1px solid ' + C_L1, cursor: 'pointer', fontSize: 12.5 },
               title: `第 ${r.line} 行，点一下看引用句柄`,
@@ -2045,16 +2070,24 @@ window.__ModuleLoader__.load({
       useEffect(() => { localStorage.setItem('seeu.panelTab', tab); }, [tab]);
       useEffect(() => { if (db) localStorage.setItem('seeu.panelDb', db); }, [db]);
 
+      const dbRef = useRef(db);
+      useEffect(() => { dbRef.current = db; }, [db]);
+
       const loadNode = useCallback(async (targetDb, targetNode) => {
         if (!targetDb) return;
         setBusy('tree');
         setError('');
         try {
           const body = await api('/tree', { db: targetDb, node: targetNode });
+          // 案件隔离：切案后旧案件的慢请求可能更晚返回，不能覆盖当前案件树；
+          // 后续引用又按当前 db 解析，会变成「树是案 A、引用查案 B」的串案。
+          if (dbRef.current !== targetDb) return;
           if (targetNode === 'root') rootTotalsRef.current = body.totals ?? null;
           setView(body);
           setNode(targetNode);
-        } catch (e) { setError(String(e.message ?? e)); } finally { setBusy(''); }
+        } catch (e) {
+          if (dbRef.current === targetDb) setError(String(e.message ?? e));
+        } finally { setBusy(''); }
       }, []);
 
       const loadNodeRef = useRef(null);
@@ -2214,25 +2247,31 @@ window.__ModuleLoader__.load({
         const wantAll = all === true;
         let rows = result?.rows ?? [];
         if (!rows.length) return;
-        // all=true 时翻完分页再导出（上限 200 条，避免一次回查过多句柄）
+        // all=true 时按当前筛选从第 0 页重新取满（上限 200 条，避免一次回查过多句柄）。
+        // 注意不能从「当前页的 rows.length」接着取：那会把当前页当成第 0 页，导致漏第 1 页、重复当前页。
         const total = Number(result?.total ?? rows.length);
-        if (wantAll && total > rows.length) {
+        if (wantAll) {
           const extra = {};
           if (String(filters.eid ?? '').trim()) extra.eid = Number(filters.eid);
           if (String(filters.app ?? '').trim()) extra.app = String(filters.app).trim();
           if (String(filters.from ?? '').trim()) extra.from = String(filters.from).trim();
           if (String(filters.to ?? '').trim()) extra.to = String(filters.to).trim();
-          const collected = [...rows];
-          let offset = rows.length;
+          const cap = 200;
+          const collected = [];
+          let offset = 0;
           try {
-            while (collected.length < Math.min(total, 200) && offset < total) {
-              const page = await api('/search', { db, q: result?.query ?? query, limit: 100, offset, ...extra });
-              if (!page?.rows?.length) break;
-              collected.push(...page.rows);
-              offset += page.rows.length;
+            for (;;) {
+              const params = { db, q: result?.query ?? query, limit: 100, offset, ...extra };
+              if (result?.totalApprox && Number(result?.scanBudgetMs) > 0) params.scanBudgetMs = Number(result.scanBudgetMs);
+              const page = await api('/search', params);
+              const got = page?.rows ?? [];
+              collected.push(...got);
+              if (!got.length || got.length < 100 || collected.length >= cap) break;
+              if (!page?.totalApprox && Number(page?.total ?? 0) <= offset + got.length) break;
+              offset += got.length;
             }
           } catch { /* 拿不满就按已取到的导出 */ }
-          rows = collected.slice(0, 200);
+          rows = collected.slice(0, cap);
         }
         setBusy('copy');
         setError('');

@@ -1461,3 +1461,13 @@ asar 自检（`.probe/asar-026-check.mjs`：`@electron/asar.listPackage` 条目�
 - **启动**：目录版 `--port 9659` → `ok:true / 37998 ms`；便携版 `--port 9660` → `ok:true / 64789 ms`（当时后台在跑导入基准，机器负载高，耗时偏长；逻辑正常）。
 - **打包态 e2e**：`m2-ui-check` 首跑因树视图渲染慢出现 `treeRoot/treeFilter*` 假失败，**重跑即 `m2ok:true`**（`briefSourcesOk:true`、`treeRoot:true`、`recordsSourceFilterOk:true`、`entityFusionOk:true`、`errors:[]`）；`settings-check --exe` → `ok:true`、`envItemCount:8`。
 - 结论：树视图断言在冷启动 + 高负载下需要重试（m2 已有 10 次轮询，仍可能不足），后续可把「等 `data-seeu-tree` 出现」前置成显式等待。
+
+### v0.3.60 回归验证（2026-12-11）
+
+- 版本 0.3.60；`node scripts/build.mjs`、`node scripts/run-tests.mjs` **310/310**、`npm run check:overlay` OK。
+- 产物：NSIS `320,285,541 B`、portable `270,672,475 B`、blockmap `332,339 B`、asar `564,489,141 B`（32,993 entries）、win-unpacked `1,262,978,238 B`。
+- `.probe/asar-0360-check.mjs`：`ALL-CHECKS-PASS` —— 新增权限/案件绑定/发布门禁检查（`pluginAuth`、`noWildcardCors`、`indexToken`、`caseBinding`、`publishGate`、`expectedLeaves`、`mcpToken`）；`noWildcardCors` 首轮 FAIL 的原因是 `/export/entities.csv`、`/export/duplicates.csv` 两处 `writeHead` 仍带 `access-control-allow-origin: '*'`，删掉后通过（改完插件后记得同步 `app.asar.unpacked/plugins/seeu-case-index/index.js`）。
+- 启动：目录版 `6,099 ms`（`--port 9463`）、便携版 `63,201 ms`（`--port 9464`）。
+- 打包态 `m2-ui-check`（`SEEU_UI_EXE` 指向 `release/win-unpacked-0360/SeeUForensicsAgentPlus.exe`）：`m2ok:true`、`recordsSourceFilterOk:true`（界面 16 行）、`recordsSourceRows:16`、`entityFusionOk:true`、`dupTablesOk:true`、`scanFoundCase:true`、`errors:[]`。
+- 打包态 `settings-check --exe`：`ok:true`、`envItemCount:8`、`toolsRows:3`、`pulledContextWindow:"32768"`、`warmupOk:true`、`lightShell:true`。
+- 已知：`release/win-unpacked`（旧）、`win-unpacked-0354` 里的 `app.asar` 仍可能被系统句柄占用，删不掉就留着，不影响 0.3.60 产物。

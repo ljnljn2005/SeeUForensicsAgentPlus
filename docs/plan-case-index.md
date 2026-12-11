@@ -3421,3 +3421,21 @@ REPORT {"ok":true,"clicked":true,"hasSteps":true,"hasStep1":true,"hasStep3":true
 - 产物与回归见 `docs/packaging.md`「v0.3.59 回归验证」。
 - 观察：冷启动 + 高负载下树视图渲染慢会让 `treeRoot/treeFilter*` 断言假失败（重跑通过）；后续建议在 m2 里显式等待 `data-seeu-tree` 再断言。
 - 导入基准补充：`scripts/perf-import.mjs --rows 150000 --tables 24`（合成 360 万行）在 15 分钟内未跑完，属合成数据生成阶段的瓶颈，不是导入器问题；已有 128,000 行基准（快速写 18,183 ms / 7,040 行/秒）仍为参考值。
+
+### 20.220 证据完整性加固（v0.3.59 审查 P1/P2）
+
+- **P1-1 案件隔离**：`matchCaseTarget()` 只接受案件号精确匹配或目录精确/唯一包含，多个候选抛 `E_CASE_AMBIGUOUS`；`openCase()` 失败抛 `E_CASE_OPEN`（不再 `.catch(()=>{})` 后沿用活动案件）；`assertCaseIdentity()` 在读取前校验 `cid` 与案件号；`client.js` 的 `loadNode` 增加 `dbRef` 守卫，切案后丢弃过期的树响应。
+- **P1-2 发布门禁**：建库前写 `expected-leaves.json`（案件号/cid/叶子清单）；断点续跑校验清单一致，否则 `E_STALE_BUILDING`；收尾 `planCoverage()` 同时校验「缺失叶子=0、多余叶子=0、okLeaves=预期数、artifact=okLeaves、integrity ok」；`publishDecision()` 完整才原子替换，`--allow-partial` 仅写 `.partial` 产物不覆盖正式库；manifest 记录 `missingLeaves/missingCount/coverageOk`。
+- **P1-3 检索/导出**：两处短词分块语句改为 `chunkWhere`（避免 `where r.id > ? where …` 语法错）；游标改为「检查一行推进一行」，整块扫完才跳到块尾；`exportCitations(true)` 从 offset 0 重新取满（100/页、上限 200）。
+- **P1-4 权限**：插件 `requestAuth()`——同源回环放行、跨源 403、原生客户端需 `x-seeu-token`（`SEEU_INDEX_TOKEN` 由 `src/host.ts` 每次启动随机生成并注入，MCP 自动带头）；`send()/sendText()` 去掉通配 CORS。`src/main.ts` 新增 `assertShellSender`/`assertWindowSender`，模型配置/预热/诊断/禁用/重启/打开配置文件只允许主窗口与设置窗口调用。
+- **P2-6 多来源**：美亚 artifact/record/ingest_log 一律 `citable=0` 并给原因；`cite()` 仅对 `Goldeneyes-`/`Goldeneyes://` 句柄生成引用与 `ges read`，美亚行提示到美亚工具复核；导入后调用 `writeQueryAggregates/writeStatsSnapshot` 刷新统计，历史库升级时批量降级旧美亚行。
+- **P2-7 测试门禁**：`scripts/run-tests.mjs` 递归发现 `*.test.mjs`（跳过构建产物），0 项退出 2；`package.json` 的 `test` 指向它；`m2-ui-check` 失败 `process.exit(1)`，来源筛选与实体融合只认 UI 断言（API 值仅诊断）。
+- **P1-5 干净构建**：新增 `.github/workflows/ci.yml`（windows-latest：`npm ci` → 私有组件前置检查 → `npm test` → `check:overlay` → `build`；缺 `src/tools/scripts/tests/renderer/plugins/resources/build` 直接 error）。
+- 验证：`node scripts/run-tests.mjs` 306/306；新增 `tests/build-integrity.test.mjs`（7 例）、`tests/search-scan-cursor.test.mjs`（3 例）、`tests/plugin-auth.test.mjs`（3 例）。
+
+### 20.221 v0.3.60 打包回归
+
+- 版本 0.3.60：`run-tests 310/310`、`check:overlay` OK、asar `564,489,141 B`（32,993 entries，`ALL-CHECKS-PASS`）、NSIS `320,285,541 B`、portable `270,672,475 B`。
+- 启动 6,099 / 63,201 ms；打包态 m2（含界面 16 行来源筛选）与设置页均绿。
+- 坑：`/export/entities.csv`、`/export/duplicates.csv` 的 `writeHead` 里还留着通配 CORS（首轮 `noWildcardCors` FAIL）；改插件后要同步拷到 `release/win-unpacked-0360/resources/app.asar.unpacked/plugins/seeu-case-index/` 再跑 asar 检查。
+- 面板四个筛选下拉（检材/应用/类别/来源）统一改为「选完即生效」，并加 `data-records-eid/-app/-category/-source` 与行级 `data-records-row`；m2 用行数作界面断言（16 行），不再依赖 KPI 文案。

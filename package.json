@@ -1,7 +1,7 @@
 {
   "name": "seeu-forensics-agent-plus",
   "productName": "SeeUForensicsAgentPlus",
-  "version": "0.3.59",
+  "version": "0.3.60",
   "private": true,
   "type": "module",
   "description": "SeeUForensicsAgentPlus — 取证专用 DeepSeek Harness 桌面版",
@@ -53,7 +53,7 @@
     "test:e2e:diagnose": "node scripts/e2e/local-diagnose-check.mjs",
     "test:e2e:loading": "node scripts/e2e/loading-check.mjs",
     "test:e2e:panel-empty": "node scripts/e2e/panel-empty-check.mjs",
-    "test": "node --test",
+    "test": "node scripts/run-tests.mjs",
     "test:e2e:hero": "node scripts/e2e/hero-check.mjs",
     "test:e2e:search": "node scripts/e2e/search-filter-check.mjs",
     "test:e2e:theme-conv": "node scripts/e2e/theme-conv-check.mjs",

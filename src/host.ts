@@ -10,6 +10,7 @@
  * 所有 stdout/stderr 都会写入日志文件，供错误页与排障使用。
  */
 
+import { randomUUID } from 'node:crypto'
 import { spawn, type ChildProcess } from 'node:child_process'
 import { EventEmitter } from 'node:events'
 import { createServer } from 'node:net'
@@ -192,6 +193,7 @@ export class DshHost extends EventEmitter {
       `spawn dsh host: ${nodeBinary} ${args.join(' ')} cwd=${this.workspace} home=${this.homeDir}`,
     )
 
+    const indexToken = randomUUID()
     const env: NodeJS.ProcessEnv = {
       ...process.env,
       ...this.extraEnv,
@@ -210,6 +212,8 @@ export class DshHost extends EventEmitter {
       SEEU_INDEX_STATE_FILE: join(this.homeDir, 'index-state.json'),
       // 会话内直接查库：bash 工具继承本进程环境，技能里用 $SEEU_INDEX_API 拼 URL。
       SEEU_INDEX_API: `http://127.0.0.1:${port}/seeu-index`,
+      // 原生客户端（MCP/CLI）访问案件 API 的令牌：浏览器同源页面不需要，非浏览器必须带。
+      SEEU_INDEX_TOKEN: indexToken,
       // 跨案中央库固定在 dsh 工作目录（= 用户设置的案件/工作目录）下的 indexes/crosscase.db。
       SEEU_WORKSPACE: this.workspace,
       SEEU_CROSS_DB: join(this.workspace, 'indexes', 'crosscase.db'),

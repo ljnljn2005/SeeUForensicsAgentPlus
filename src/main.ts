@@ -967,10 +967,26 @@ function registerIpc(): void {
   ipcMain.on('seeu:open-mounts', () => { openMountsWindow() })
   ipcMain.on('seeu:open-skills', () => { openSkillsWindow() })
 
+
+// P1-4：IPC 调用方校验。页面（含任何被加载进窗口的远端内容）都能调用 preload 暴露的 IPC，
+// 而模型配置里含 apiKey、挂载/工具路径能读写本机文件，因此必须先确认调用窗口是外壳自己的窗口。
+function assertWindowSender(event: Electron.IpcMainInvokeEvent | Electron.IpcMainEvent, win: BrowserWindow | undefined, label: string): void {
+  if (win === undefined || win.isDestroyed() || event.sender.id !== win.webContents.id) {
+    throw new Error(`${label}：调用方不是外壳窗口，已拒绝`)
+  }
+}
+function assertShellSender(event: Electron.IpcMainInvokeEvent | Electron.IpcMainEvent): void {
+  const trusted = [mainWindow, settingsWindow].filter((w): w is BrowserWindow => w !== undefined && !w.isDestroyed())
+  if (!trusted.some((w) => w.webContents.id === event.sender.id)) {
+    throw new Error('该操作只允许在外壳主窗口/设置窗口执行，已拒绝')
+  }
+}
+
   // 本地模型设置窗口。配置文件存在时以文件为准（生产路径）；
   // 只在 SEEU_LOCAL_MODEL_JSON 注入、没有文件时（开发/联调）也返回生效配置，
   // 否则欢迎页的「本地模型」chip 会看不到当前正在跑的路由。
-  ipcMain.handle('seeu:local-model:get', () => {
+  ipcMain.handle('seeu:local-model:get', (event) => {
+    assertShellSender(event)
     const view = describeLocalModelConfig()
     const probe = localModelProbeState ?? null
     if (view.exists) return { ...view, probe }
@@ -982,14 +998,17 @@ function registerIpc(): void {
     }
   })
   ipcMain.handle('seeu:local-model:probe', async () => (await probeLocalModelGateway('manual')) ?? null)
-  ipcMain.handle('seeu:local-model:save', (_event, input: unknown) => writeLocalModelConfig(input))
-  ipcMain.handle('seeu:local-model:preview', (_event, input: unknown) => previewLocalModelPatch(input))
+  ipcMain.handle('seeu:local-model:save', (event, input: unknown) => { assertShellSender(event); return writeLocalModelConfig(input) })
+  ipcMain.handle('seeu:local-model:preview', (event, input: unknown) => { assertShellSender(event); return previewLocalModelPatch(input) })
   ipcMain.handle(
     'seeu:local-model:test',
-    (_event, probe: { baseURL?: string; apiKey?: string; model?: string; thinkingFormat?: string }) =>
-      testLocalGateway(probe ?? {}),
+    (event, probe: { baseURL?: string; apiKey?: string; model?: string; thinkingFormat?: string }) => {
+      assertShellSender(event)
+      return testLocalGateway(probe ?? {})
+    },
   )
-  ipcMain.handle('seeu:local-model:warmup', async (_event, probe: { baseURL?: string; apiKey?: string; model?: string } | undefined) => {
+  ipcMain.handle('seeu:local-model:warmup', async (event, probe: { baseURL?: string; apiKey?: string; model?: string } | undefined) => {
+    assertShellSender(event)
     const input = probe ?? {}
     if (input.baseURL !== undefined && input.baseURL !== '') return warmupLocalGateway(input)
     const target = probeableLocalModel()
@@ -998,14 +1017,18 @@ function registerIpc(): void {
     }
     return warmupLocalGateway({ baseURL: target.baseURL, apiKey: target.apiKey, model: target.models[0] })
   })
-  ipcMain.handle('seeu:local-model:diagnose', (_event, probe: { baseURL?: string; apiKey?: string; model?: string }) =>
-    diagnoseLocalGateway(probe ?? {}))
-  ipcMain.handle('seeu:local-model:disable', () => {
+  ipcMain.handle('seeu:local-model:diagnose', (event, probe: { baseURL?: string; apiKey?: string; model?: string }) => {
+    assertShellSender(event)
+    return diagnoseLocalGateway(probe ?? {})
+  })
+  ipcMain.handle('seeu:local-model:disable', (event) => {
+    assertShellSender(event)
     const res = disableLocalModel()
     logShell(res.ok ? `local model: 已禁用（${res.path}）` : `local model: 禁用失败（${res.error}）`)
     return res
   })
-  ipcMain.handle('seeu:local-model:disable-restart', () => {
+  ipcMain.handle('seeu:local-model:disable-restart', (event) => {
+    assertShellSender(event)
     const res = disableLocalModel()
     logShell(res.ok
       ? `local model: 启动失败兜底，已禁用本地模型并重启（${res.path}）`
@@ -1013,7 +1036,8 @@ function registerIpc(): void {
     if (res.ok) setTimeout(() => { app.relaunch(); void requestQuit() }, 250)
     return res
   })
-  ipcMain.on('seeu:local-model:restart', () => {
+  ipcMain.on('seeu:local-model:restart', (event) => {
+    assertShellSender(event)
     logShell('local model: 用户从设置页请求重启')
     app.relaunch()
     void requestQuit()

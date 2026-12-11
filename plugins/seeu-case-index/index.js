@@ -106,8 +106,6 @@ function send(res, status, body) {
   res.writeHead(status, {
     'content-type': 'application/json; charset=utf-8',
     'cache-control': 'no-store',
-    // 同源调用；显式允许本机其它端口的调试读取（不涉及凭据）
-    'access-control-allow-origin': '*',
   });
   res.end(text);
 }
@@ -116,7 +114,6 @@ function sendText(res, status, text, headers = {}) {
   res.writeHead(status, {
     'content-type': 'text/plain; charset=utf-8',
     'cache-control': 'no-store',
-    'access-control-allow-origin': '*',
     ...headers,
   });
   res.end(text);
@@ -195,9 +192,41 @@ function startBuild(args) {
   return { jobId: job.id, dir };
 }
 
+
+// P1-4：本机取证接口的访问控制。
+// - 浏览器同源（外壳 Web UI）请求：Origin 的 host 必须与 Host 一致且是本机回环地址，否则 403；
+// - 原生客户端（MCP/curl）没有 Origin：必须带 x-seeu-token，token 由外壳注入（SEEU_INDEX_TOKEN）；
+// - 不再返回通配的 CORS 头，避免任意网页读走案件数据。
+function requestAuth(req) {
+  const origin = req.headers?.origin
+  if (origin) {
+    try {
+      const u = new URL(origin)
+      const host = String(req.headers?.host ?? '')
+      const loopback = u.hostname === '127.0.0.1' || u.hostname === 'localhost' || u.hostname === '[::1]' || u.hostname === '::1'
+      return loopback && host !== '' && u.host === host ? { ok: true } : { ok: false, status: 403, error: '禁止跨源访问：只允许外壳同源页面' }
+    } catch {
+      return { ok: false, status: 403, error: 'Origin 非法' }
+    }
+  }
+  // 浏览器同源 GET 不带 Origin（只有跨源请求或非简单请求才带），因此再看 Sec-Fetch-Site：
+  // same-origin/same-site 视为外壳页面放行；cross-site 直接拒绝；没有这两个头才是原生客户端。
+  const site = String(req.headers?.['sec-fetch-site'] ?? '').toLowerCase()
+  if (site) {
+    if (site === 'same-origin' || site === 'same-site') return { ok: true }
+    return { ok: false, status: 403, error: `禁止跨站访问（sec-fetch-site=${site}）` }
+  }
+  const expected = process.env.SEEU_INDEX_TOKEN ?? ''
+  if (!expected) return { ok: true }
+  const got = String(req.headers?.['x-seeu-token'] ?? '')
+  return got === expected ? { ok: true } : { ok: false, status: 401, error: '缺少或错误的 x-seeu-token（原生客户端需带外壳注入的令牌）' }
+}
+
 async function handle(req, res) {
   const url = new URL(req.url ?? '/', 'http://127.0.0.1');
   const path = url.pathname.slice(ROUTE.length) || '/';
+  const auth = requestAuth(req);
+  if (!auth.ok) return send(res, auth.status, { error: auth.error });
   try {
     if (req.method === 'POST' && path === '/build') {
       return send(res, 200, startBuild(await readBody(req)));
@@ -684,7 +713,6 @@ async function handle(req, res) {
           'content-type': 'text/csv; charset=utf-8',
           'content-disposition': `attachment; filename="entity-export-${Date.now()}.csv"`,
           'cache-control': 'no-store',
-          'access-control-allow-origin': '*',
           'x-seeu-rows': String(out.length),
           'x-seeu-total': String(total ?? out.length),
           'x-seeu-truncated': truncated ? '1' : '0',
@@ -703,7 +731,6 @@ async function handle(req, res) {
           'content-type': 'text/csv; charset=utf-8',
           'content-disposition': `attachment; filename="duplicates-export-${Date.now()}.csv"`,
           'cache-control': 'no-store',
-          'access-control-allow-origin': '*',
           'x-seeu-rows': String((report.groups ?? []).length),
           'x-seeu-conflicts': String(report.conflicts ?? 0),
           'x-seeu-partial': report.partial ? '1' : '0',
@@ -1005,7 +1032,7 @@ function rememberDirs(dirs) {
   }
 }
 
-export { resolveDbParam };
+export { resolveDbParam, requestAuth };
 
 export function apply(ctx) {
   void refreshBrief().catch(() => { /* 启动期失败不影响查库 */ });

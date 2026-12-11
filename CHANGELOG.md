@@ -4,6 +4,26 @@ SeeUForensicsAgentPlus 的版本更新记录（新 → 旧）。每个版本的�
 
 ## 未发布
 
+### 打包与回归（v0.3.60）
+
+- 产物：NSIS `320,285,541 B`、portable `270,672,475 B`、blockmap `332,339 B`、asar `564,489,141 B`（32,993 entries）、win-unpacked `1,262,978,238 B`。
+- asar 自检 `ALL-CHECKS-PASS`（新增 `pluginAuth / noWildcardCors / indexToken / caseBinding / publishGate / expectedLeaves / mcpToken`）。
+- 启动：目录版 `6,099 ms`、便携版 `63,201 ms`。
+- 打包态：`m2-ui-check` → `m2ok:true`、`recordsSourceFilterOk:true`（界面 16 行）、`entityFusionOk:true`、`dupTablesOk:true`、`errors:[]`；`settings-check` → `ok:true`（体检 8 项、工具路径 3 行、预热/浅色正常）。
+
+## v0.3.60（2026-12-11）
+
+### 证据完整性加固（v0.3.59 审查 P1/P2 修复）
+
+- **案件绑定**：`tools/ges-index/build.mjs` 打开目标案件失败即中止（不再回退到「当前活动案件」）；读库前用 `assertCaseIdentity` 校验 `cid`/案件号；目录定位只接受精确或唯一匹配，多个候选报 `E_CASE_AMBIGUOUS`。面板切案后丢弃旧案件的慢响应（`dbRef` 守卫），不再出现「树是案 A、引用查案 B」。
+- **索引发布门禁**：建库前持久化 `expected-leaves.json`；收尾用 `planCoverage` 对齐「预期叶子 / 日志叶子 / artifact 数 / integrity」，未处理叶子也算缺失；不完整默认失败且不覆盖旧库，`--allow-partial` 只生成 `case-index.partial.db` + `manifest.partial.json`。
+- **检索与导出漏证**：短词（<3 字）分块 SQL 修复（两字关键词 + 检材筛选不再 500）；续扫游标只在检查每一行后推进，不再跳过未检查行；「导出全部引用」从第 0 页重取，不再漏第 1 页/重复当前页。
+- **权限收口**：`/seeu-index` 只允许外壳同源页面；原生客户端（MCP/CLI）需带外壳注入的 `SEEU_INDEX_TOKEN`；移除通配 CORS。模型配置等敏感 IPC 校验调用窗口（主窗口/设置窗口），挂载/技能/工具路径 IPC 同样按窗口校验；`MCP` 自动带令牌。
+- **多来源一致**：美亚导入行不再标「可引用」，`/cite` 只对 `Goldeneyes` 句柄生成复核命令；导入后刷新预聚合与统计快照，旧库升级时自动把历史美亚行降级。
+- **测试门禁**：`npm test` 改为 `scripts/run-tests.mjs`（0 项测试退出 2）；`m2-ui-check` 失败返回非 0，来源筛选/实体融合只认界面断言；新增 `.github/workflows/ci.yml` 从干净检出跑测试 + overlay + build。
+
+
+
 （暂无）
 
 ## v0.3.59

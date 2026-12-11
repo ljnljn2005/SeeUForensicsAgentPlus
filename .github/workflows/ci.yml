@@ -1,0 +1,35 @@
+name: ci
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+
+jobs:
+  build-and-test:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - name: 依赖
+        run: npm ci
+      - name: 前置检查（私有组件是否齐全，缺失即失败）
+        shell: bash
+        run: |
+          missing=0
+          for p in src tools scripts tests renderer plugins resources build electron-builder.yml; do
+            if [ ! -e "$p" ]; then echo "缺少 $p"; missing=1; fi
+          done
+          if [ "$missing" = "1" ]; then
+            echo "::error::仓库快照不完整：构建脚本/测试/工具未随包发布，无法从干净检出构建。请按 docs/build-from-source.md 通过私有包或内部仓库提供。"
+            exit 1
+          fi
+      - name: 测试（0 项测试视为失败）
+        run: npm test
+      - name: overlay 校验
+        run: npm run check:overlay
+      - name: 构建
+        run: npm run build
