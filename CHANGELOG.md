@@ -11,6 +11,32 @@ SeeUForensicsAgentPlus 的版本更新记录（新 → 旧）。每个版本的�
 - 启动：目录版 `6,099 ms`、便携版 `63,201 ms`。
 - 打包态：`m2-ui-check` → `m2ok:true`、`recordsSourceFilterOk:true`（界面 16 行）、`entityFusionOk:true`、`dupTablesOk:true`、`errors:[]`；`settings-check` → `ok:true`（体检 8 项、工具路径 3 行、预热/浅色正常）。
 
+## v0.3.61（2026-12-11）
+
+第二轮审查（v0.3.60 复查）六项 P1 的收口；两个 EXE 与验收用的目录包来自同一份源码，并做了产物内文件核对。
+
+### 证据完整性
+
+- **发布门禁统一**：普通建库与 `--finalize` 共用 `evaluatePublish()`（预期清单/日志/ok 叶子/artifact/integrity 五项一致），`--finalize` 补上 `expectedPath`（此前未定义、异常被吞后按零叶子放行）；完整半成品可发布，缺叶子/缺清单默认失败并保留旧库，`--allow-partial` 只写 `case-index.partial.db`。
+- **切案隔离**：面板切案立即 `switchCaseDb()` 清空视图/树/结果/详情，四个视图按 `key: db` 重挂载；引用一律带记录所属库（`onCite(id, db)`），在途搜索写回前校验 `dbRef.current === params.db`；API 对每个携带 db 的请求做案件绑定校验。
+- **短词续扫/分页**：游标改为「最后一条已返回命中」，10 条命中每页 2 条不再漏第 3 条；记录视图短词分支先稳定取 `matchedIds` 再按页切片、页内排序，两页不再重复；证据校验样本为 0 时 `checked:0 / pass:false`。
+- **鉴权补口**：MCP 导出请求统一走 `apiHeaders()`（启用令牌后导出不再 401）；IPC 增加调用页面 URL 校验（`isTrustedPageUrl`），`local-model:get` 对非设置窗口剥离 `apiKey`（返回 `hasApiKey`）。
+
+### 构建与 CI
+
+- CI 增加「获取私有组件包」步骤（`SEEU_PRIVATE_BUNDLE_URL`/`SEEU_PRIVATE_BUNDLE_TOKEN`），前置检查失败时指向新增的 `docs/private-build.md`；文档写明组件包清单与本地构建步骤。
+
+### 测试
+
+- 新增 `tests/build-publish-gate.test.mjs`（6 例）、`tests/mcp-export-auth.test.mjs`（2 例）；`tests/search-scan-cursor.test.mjs` 扩到 5 例；合计 **320/320**。
+
+### 打包与回归（同一份源码重打，产物内核对）
+
+- 产物：NSIS `320,286,885 B`、portable `270,663,286 B`、blockmap `332,320 B`、asar `564,490,414 B`（32993 entries）、win-unpacked `1,262,983,863 B`。
+- **EXE 内文件核对**（7z 解到 `$PLUGINSDIR/app-64.7z` → `payload/resources`，两个 EXE 均通过）：插件 `index.js` 含 `sec-fetch-site`/`x-seeu-token`、无 `'access-control-allow-origin': '*'`；`build.mjs` 含 `evaluatePublish`/`expected-leaves.json`；`query.mjs` 含 `returnedIds`/`pageIds`；`seeu-mcp/server.mjs` 的 `headers: apiHeaders()` 出现 2 次；`client.js` 含 `switchCaseDb`。
+- 启动：目录版 **ok / 7,454 ms**，便携版 **ok / 218,943 ms**（首启解包 + 杀软扫描）。
+- 打包态面板：`m2ok:true`、`recordsSourceFilterOk:true`（16 行）、`entityFusionOk:true`、`dupTablesOk:true`、`errors:[]`；打包态设置页 `ok:true`（体检 8 项、工具路径 3 行、`errors:[]`）。
+
 ## v0.3.60（2026-12-11）
 
 ### 证据完整性加固（v0.3.59 审查 P1/P2 修复）

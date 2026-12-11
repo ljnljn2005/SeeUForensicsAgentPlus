@@ -3439,3 +3439,13 @@ REPORT {"ok":true,"clicked":true,"hasSteps":true,"hasStep1":true,"hasStep3":true
 - 启动 6,099 / 63,201 ms；打包态 m2（含界面 16 行来源筛选）与设置页均绿。
 - 坑：`/export/entities.csv`、`/export/duplicates.csv` 的 `writeHead` 里还留着通配 CORS（首轮 `noWildcardCors` FAIL）；改插件后要同步拷到 `release/win-unpacked-0360/resources/app.asar.unpacked/plugins/seeu-case-index/` 再跑 asar 检查。
 - 面板四个筛选下拉（检材/应用/类别/来源）统一改为「选完即生效」，并加 `data-records-eid/-app/-category/-source` 与行级 `data-records-row`；m2 用行数作界面断言（16 行），不再依赖 KPI 文案。
+
+### 20.222 第二轮审查 P1 收口（v0.3.61）
+
+- 发布门禁：`evaluatePublish()` 五项一致校验，普通建库与 `--finalize` 共用；`--finalize` 修 `expectedPath` 未定义；`atomicPublish`（备份 `.bak` + 写 manifest）/`writePartialPublish`（`.partial`，不碰正式库）。
+- 切案：`switchCaseDb()` 清视图并更新 `dbRef`；视图 `key: db`；`onCite(id, db)`；搜索写回校验库。
+- 检索：`search()` 用 `returnedIds` 作游标；`records()` 用 `matchedIds` 稳定切片；`verify()` 空样本判失败。
+- 鉴权：MCP `apiHeaders()`；IPC `isTrustedPageUrl` + apiKey 剥离。
+- CI：私有组件包步骤 + `docs/private-build.md`。
+- 验证：320/320、asar ALL-CHECKS-PASS、两个 EXE 解包核对全部命中、打包态 m2/settings 绿。
+- 坑：① 只看 `win-unpacked` 会漏「EXE 里是不是旧文件」，必须解 `app-64.7z` 核对 `app.asar.unpacked`；② `.probe/asar-036x` 自检脚本引用了不存在的 `queryJs` 变量（应为 `read('tools/ges-index/query.mjs')`）；③ 便携版首启 218 s 属杀软扫描（第二次正常）。

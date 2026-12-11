@@ -14,6 +14,26 @@ jobs:
         with:
           node-version: 24
           cache: npm
+      # 本仓库只发布外壳与插件；构建脚本/测试/工具/取证资源放在私有组件包里。
+      # CI 用仓库 Secret 指向的压缩包补齐（见 docs/private-build.md），缺省即失败。
+      - name: 获取私有组件包
+        shell: pwsh
+        env:
+          SEEU_PRIVATE_BUNDLE_URL: ${{ secrets.SEEU_PRIVATE_BUNDLE_URL }}
+          SEEU_PRIVATE_BUNDLE_TOKEN: ${{ secrets.SEEU_PRIVATE_BUNDLE_TOKEN }}
+        run: |
+          $url = $env:SEEU_PRIVATE_BUNDLE_URL
+          if (-not $url) {
+            Write-Error "缺少 Secret SEEU_PRIVATE_BUNDLE_URL；无法从干净检出构建。见 docs/private-build.md"
+            exit 1
+          }
+          $zip = Join-Path $env:RUNNER_TEMP 'seeu-private.zip'
+          if ($env:SEEU_PRIVATE_BUNDLE_TOKEN) {
+            Invoke-WebRequest -Uri $url -Headers @{ Authorization = "Bearer $($env:SEEU_PRIVATE_BUNDLE_TOKEN)" } -OutFile $zip
+          } else {
+            Invoke-WebRequest -Uri $url -OutFile $zip
+          }
+          Expand-Archive -Path $zip -DestinationPath . -Force
       - name: 依赖
         run: npm ci
       - name: 前置检查（私有组件是否齐全，缺失即失败）
@@ -24,7 +44,7 @@ jobs:
             if [ ! -e "$p" ]; then echo "缺少 $p"; missing=1; fi
           done
           if [ "$missing" = "1" ]; then
-            echo "::error::仓库快照不完整：构建脚本/测试/工具未随包发布，无法从干净检出构建。请按 docs/build-from-source.md 通过私有包或内部仓库提供。"
+            echo "::error::仓库快照不完整：构建脚本/测试/工具未随包发布。请按 docs/private-build.md 的组件包清单补齐。"
             exit 1
           fi
       - name: 测试（0 项测试视为失败）

@@ -970,15 +970,35 @@ function registerIpc(): void {
 
 // P1-4：IPC 调用方校验。页面（含任何被加载进窗口的远端内容）都能调用 preload 暴露的 IPC，
 // 而模型配置里含 apiKey、挂载/工具路径能读写本机文件，因此必须先确认调用窗口是外壳自己的窗口。
+// 除了窗口 ID，还要校验「发起调用的页面」是本机外壳页面：file://（内置设置/加载页）或回环 http。
+// 这样可以挡住被加载进窗口的远端页面/iframe 借 preload 调用敏感 IPC。
+function isTrustedPageUrl(raw: string): boolean {
+  if (!raw) return false
+  try {
+    const url = new URL(raw)
+    if (url.protocol === 'file:') return true
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') return false
+    return url.hostname === '127.0.0.1' || url.hostname === 'localhost' || url.hostname === '::1' || url.hostname === '[::1]'
+  } catch { return false }
+}
+function senderPageUrl(event: Electron.IpcMainInvokeEvent | Electron.IpcMainEvent): string {
+  try { return event.senderFrame?.url ?? event.sender.getURL() ?? '' } catch { return '' }
+}
 function assertWindowSender(event: Electron.IpcMainInvokeEvent | Electron.IpcMainEvent, win: BrowserWindow | undefined, label: string): void {
   if (win === undefined || win.isDestroyed() || event.sender.id !== win.webContents.id) {
     throw new Error(`${label}：调用方不是外壳窗口，已拒绝`)
+  }
+  if (!isTrustedPageUrl(senderPageUrl(event))) {
+    throw new Error(`${label}：调用页面不是本机外壳页面，已拒绝`)
   }
 }
 function assertShellSender(event: Electron.IpcMainInvokeEvent | Electron.IpcMainEvent): void {
   const trusted = [mainWindow, settingsWindow].filter((w): w is BrowserWindow => w !== undefined && !w.isDestroyed())
   if (!trusted.some((w) => w.webContents.id === event.sender.id)) {
     throw new Error('该操作只允许在外壳主窗口/设置窗口执行，已拒绝')
+  }
+  if (!isTrustedPageUrl(senderPageUrl(event))) {
+    throw new Error('调用页面不是本机外壳页面，已拒绝')
   }
 }
 
@@ -989,7 +1009,14 @@ function assertShellSender(event: Electron.IpcMainInvokeEvent | Electron.IpcMain
     assertShellSender(event)
     const view = describeLocalModelConfig()
     const probe = localModelProbeState ?? null
-    if (view.exists) return { ...view, probe }
+    // 只有设置窗口需要编辑 apiKey；主窗口（甚至渲染页里的任何脚本）拿到的配置一律去掉密钥。
+    const isSettings = settingsWindow !== undefined && !settingsWindow.isDestroyed() && event.sender.id === settingsWindow.webContents.id
+    const redact = (v: typeof view) => {
+      if (isSettings || !v.config) return v
+      const { apiKey, ...rest } = v.config as Record<string, unknown>
+      return { ...v, config: { ...rest, hasApiKey: Boolean(apiKey) } }
+    }
+    if (view.exists) return { ...redact(view), probe }
     try {
       const inline = readLocalModelConfig()
       return inline === undefined ? { ...view, probe } : { ...view, config: inline, probe }

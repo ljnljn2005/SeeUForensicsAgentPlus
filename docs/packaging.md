@@ -1471,3 +1471,20 @@ asar 自检（`.probe/asar-026-check.mjs`：`@electron/asar.listPackage` 条目�
 - 打包态 `m2-ui-check`（`SEEU_UI_EXE` 指向 `release/win-unpacked-0360/SeeUForensicsAgentPlus.exe`）：`m2ok:true`、`recordsSourceFilterOk:true`（界面 16 行）、`recordsSourceRows:16`、`entityFusionOk:true`、`dupTablesOk:true`、`scanFoundCase:true`、`errors:[]`。
 - 打包态 `settings-check --exe`：`ok:true`、`envItemCount:8`、`toolsRows:3`、`pulledContextWindow:"32768"`、`warmupOk:true`、`lightShell:true`。
 - 已知：`release/win-unpacked`（旧）、`win-unpacked-0354` 里的 `app.asar` 仍可能被系统句柄占用，删不掉就留着，不影响 0.3.60 产物。
+
+### v0.3.61 回归验证
+
+- 版本 0.3.61，`npm test` **320/320**（新增发布门禁 6 例、MCP 导出鉴权 2 例、短词续扫/分页/0 样本 5 例），`check:overlay` OK，`node scripts/build.mjs` OK。
+- 打包：`npx electron-builder --win --x64 -c.directories.output=release-0361`（约 14 分钟，未签名）。
+- 产物：NSIS `320,286,885 B`（blockmap `332,320 B`）、portable `270,663,286 B`、`resources/app.asar` `564,490,414 B`（32993 entries）、`win-unpacked` `1,262,983,863 B`。
+- asar 自检（`release/win-unpacked-0361`）：`ALL-CHECKS-PASS`，无 failed；新增 `mcpExportToken / publishGateUnified / ipcPageUrl / caseSwitchGuard / searchCursor`。
+- **产物内核对（新增步骤）**：两个 EXE 各自用 `7z x` 解到 `$PLUGINSDIR/app-64.7z`，再解 `payload`，检查 `resources/app.asar.unpacked`：
+  - `plugins/seeu-case-index/index.js`：`sec-fetch-site` ✓、`x-seeu-token` ✓、无通配 CORS ✓；
+  - `tools/ges-index/build.mjs`：`evaluatePublish` ✓、`expected-leaves.json` ✓；
+  - `tools/ges-index/query.mjs`：`returnedIds` ✓、`pageIds` ✓；
+  - `tools/seeu-mcp/server.mjs`：`headers: apiHeaders()` ×2 ✓；
+  - `plugins/seeu-case-index/client.js`：`switchCaseDb` ✓。
+- 启动：目录版 `ok / 7,454 ms`（端口 9523）、便携版 `ok / 218,943 ms`（端口 9524；首次解包 1.2 GB + 杀软扫描）。
+- 打包态面板：`m2ok:true`、`recordsSourceFilterOk:true`（16 行）、`entityFusionOk:true`、`dupTablesOk:true`、`errors:[]`。
+- 打包态设置页：`ok:true`、体检 8 项（7 正常 · 1 注意 · 0 不可用）、工具路径 3 行、`errors:[]`。
+- 教训：**验收目录包（手工同步）不能代表 EXE**；`npm version` 之后必须先 `node scripts/build.mjs` 再打包，打包完成后要解 EXE 核对 `app.asar.unpacked` 内的插件/工具文件。

@@ -644,7 +644,7 @@ window.__ModuleLoader__.load({
               className: 'seeu-row is-clickable',
               style: { display: 'flex', alignItems: 'baseline', gap: 8, minHeight: 30, padding: '5px 8px', borderBottom: '1px solid ' + C_L1, cursor: 'pointer', fontSize: 12.5 },
               title: `第 ${r.line} 行，点一下看引用句柄`,
-              onClick: () => onCite(r.id),
+              onClick: () => onCite(r.id, db),
             },
               h('span', { style: { ...S.tag, flex: 'none' }, title: '检材 ' + r.eid }, `${evName(r.eid)} · ${r.app}`),
               h('span', { className: 'seeu-row-time', style: S.rowTime }, r.ts ?? ''),
@@ -809,7 +809,7 @@ window.__ModuleLoader__.load({
                 className: 'seeu-row is-clickable',
                 style: { display: 'flex', alignItems: 'baseline', gap: 8, minHeight: 30, padding: '5px 8px', borderBottom: '1px solid ' + C_L1, cursor: 'pointer', fontSize: 12.5 },
                 title: '点一下看引用句柄',
-                onClick: () => onCite(m.record),
+                onClick: () => onCite(m.record, db),
               },
                 h('span', { style: { ...S.tag, flex: 'none' } }, `${m.eid}·${m.app}`),
                 h('span', { style: S.rowTime }, m.ts ?? ''),
@@ -1093,7 +1093,7 @@ window.__ModuleLoader__.load({
               className: r.record_id != null ? 'is-clickable' : undefined,
               style: r.record_id != null ? S.trClick : undefined,
               title: r.record_id != null ? '点一下看引用句柄' : '该行没有对应原文记录，不能引用',
-              onClick: r.record_id != null ? () => onCite(r.record_id) : undefined,
+              onClick: r.record_id != null ? () => onCite(r.record_id, db) : undefined,
             }, cols.map((c) => h('td', { key: c, style: S.td }, cellText(r[c])))))))),
           h('div', { style: { ...S.row, marginTop: 8 } },
             data.offset > 0 ? actionButton('上一页', () => setOffset(Math.max(0, data.offset - TABLE_PAGE))) : null,
@@ -2055,7 +2055,7 @@ window.__ModuleLoader__.load({
           if (list.length && !keep) {
             const savedDb = localStorage.getItem('seeu.panelDb');
             const first = list.find((ix) => ix.dbPath === savedDb) ?? list[0];
-            setDb(first.dbPath);
+            switchCaseDb(first.dbPath);
             if (first.caseDir) setDir(first.caseDir);
             loadNodeRef.current?.(first.dbPath, 'root');
           }
@@ -2102,15 +2102,27 @@ window.__ModuleLoader__.load({
         void scan(dir.trim() || undefined);
       }, [scan, dir]);
 
-      const openIndex = useCallback((index) => {
-        setDb(index.dbPath);
-        setDir(index.caseDir);
+      // P1-3：切案必须是一个原子动作——先清掉上一个案子的树/搜索结果/引用详情，再加载新案，
+      // 且引用一律用「记录自己所属的库」，不用当前下拉里的 db。
+      const switchCaseDb = useCallback((nextDb) => {
+        const prev = dbRef.current;
+        if (prev === nextDb) { setDb(nextDb); return; }
+        dbRef.current = nextDb;
+        setDb(nextDb);
+        setView(null);
+        setNode('root');
         setCrumbs([]);
+        setTreeFilter('');
         setResult(null);
         setDetail(null);
         setRecordSeed(null);
+        setError('');
+      }, []);
+      const openIndex = useCallback((index) => {
+        switchCaseDb(index.dbPath);
+        setDir(index.caseDir);
         loadNode(index.dbPath, 'root');
-      }, [loadNode]);
+      }, [switchCaseDb, loadNode]);
 
       const startBuild = useCallback(async (resume = false) => {
         const target = dir.trim();
@@ -2127,7 +2139,7 @@ window.__ModuleLoader__.load({
             setBusy('');
             if (job.status === 'done') {
               await scan(target);
-              if (job.result?.db) { setDb(job.result.db); loadNode(job.result.db, 'root'); }
+              if (job.result?.db) { switchCaseDb(job.result.db); loadNode(job.result.db, 'root'); }
             } else if (job.status === 'cancelled') setError('');
             else setError(`${job.code ?? 'E_UNKNOWN'}：${job.error ?? '建库失败'}`);
           };
@@ -2168,7 +2180,8 @@ window.__ModuleLoader__.load({
           if (wantOffset > 0) params.offset = wantOffset;
           if (Number(resumeFrom) > 0) params.scanFromId = Math.floor(Number(resumeFrom));
           const data = await api('/search', params);
-          if (mine === searchSeq.current) {
+          // 切案后把在途结果丢弃：只有「发起请求时的库 == 当前库」才写回。
+          if (mine === searchSeq.current && dbRef.current === params.db) {
             if (Number(resumeFrom) > 0) scanSeen.current += Number(data.scanned) || 0;
             else scanSeen.current = Number(data.scanned) || 0;
             scanCursor.current = Number(data.scanNextId) || 0;
@@ -2176,7 +2189,7 @@ window.__ModuleLoader__.load({
           }
         }
         catch (e) {
-          if (mine === searchSeq.current) setError(String(e.message ?? e));
+          if (mine === searchSeq.current && dbRef.current === params.db) setError(String(e.message ?? e));
         }
         finally { setBusy(''); }
       }, [db, query, filters, searchBudget]);
@@ -2859,7 +2872,7 @@ window.__ModuleLoader__.load({
                     return;
                   }
                   setIndexes(list);
-                  setDb(target.dbPath);
+                  switchCaseDb(target.dbPath);
                   if (target.caseDir) setDir(target.caseDir);
                   loadNode(target.dbPath, 'root');
                 } catch (error) {
@@ -2892,7 +2905,7 @@ window.__ModuleLoader__.load({
           onClose: () => setMeiyaOpen(false),
           onImported: async (info) => {
             setMeiyaOpen(false);
-            if (info?.db) { setDb(info.db); loadNode(info.db, 'root'); }
+            if (info?.db) { switchCaseDb(info.db); loadNode(info.db, 'root'); }
             try { await scan(dir.trim()); } catch { /* 忽略 */ }
             setCopyNote(info?.skipped ? '美亚数据未变化，已跳过' : `已导入美亚数据：${info?.records ?? 0} 条记录`);
           },
@@ -2904,7 +2917,7 @@ window.__ModuleLoader__.load({
           onImported: async (info) => {
             setMyosOpen(false);
             await scan(info.caseDir);
-            if (info.dbFile) { setDb(info.dbFile); loadNode(info.dbFile, 'root'); }
+            if (info.dbFile) { switchCaseDb(info.dbFile); loadNode(info.dbFile, 'root'); }
           },
         }) : null,
         error ? h('div', { style: S.noticeErr }, error) : null,
@@ -3069,10 +3082,10 @@ window.__ModuleLoader__.load({
                 : h(EmptyState, { title: '没有命中', text: '换个关键词再试；≥3 字走 FTS5 全文索引，2 字自动退化为 LIKE。' }))
               : (db ? h(EmptyState, { title: '还没有检索', text: '输入关键词后回车或点「检索」；结果行可点开引用句柄。' }) : null)) : null,
 
-          tab === 'records' ? (db ? h(RecordsView, { db, seed: recordSeed, onCite: showCite }) : noDbHint) : null,
-          tab === 'entity' ? (db ? h(EntityView, { db, onCite: showCite }) : noDbHint) : null,
-          tab === 'timeline' ? (db ? h(TimelineView, { db, onDrill: openRecords }) : noDbHint) : null,
-          tab === 'tables' ? (db ? h(TablesView, { db, onCite: showCite }) : noDbHint) : null,
+          tab === 'records' ? (db ? h(RecordsView, { key: db, db, seed: recordSeed, onCite: showCite }) : noDbHint) : null,
+          tab === 'entity' ? (db ? h(EntityView, { key: db, db, onCite: showCite }) : noDbHint) : null,
+          tab === 'timeline' ? (db ? h(TimelineView, { key: db, db, onDrill: openRecords }) : noDbHint) : null,
+          tab === 'tables' ? (db ? h(TablesView, { key: db, db, onCite: showCite }) : noDbHint) : null,
           tab === 'cross' ? h(CrossCaseView, { onCite: showCite, onDetail: showDetail }) : null),
 
         detailPanel);
